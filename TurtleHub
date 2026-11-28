@@ -29,38 +29,38 @@ pcall(function()
 	if CoreGui:FindFirstChild("TurtleHubGui") then CoreGui.TurtleHubGui:Destroy() end
 end)
 if pg:FindFirstChild("TurtleHubGui") then pg.TurtleHubGui:Destroy() end
+if pg:FindFirstChild("TurtleHubKeyGui") then pg.TurtleHubKeyGui:Destroy() end
 
 local LOGO = "rbxthumb://type=Asset&id=124059971644714&w=420&h=420"
 local CFG_NAME = "TurtleHub_ThrowFood.json"
+local VALID_KEY = "TurtleFree2026"
+local GET_KEY_URL = "https://link-target.net/4492748/ojkJHDLMn8GV"
 
-local Icons = {
-	Throw = "rbxassetid://17127979242",
-	Farm = "rbxassetid://122634913225226",
-	Plot = "rbxassetid://105642295248032",
-	Areas = "rbxassetid://72945207836197",
-	Events = "rbxassetid://105170609500209",
-	Settings = "rbxassetid://117323693178558",
-}
+local isMobile = uis.TouchEnabled and not uis.KeyboardEnabled
+
+local fBold = Font.fromEnum(Enum.Font.BuilderSansBold)
+local fSemi = Font.fromEnum(Enum.Font.BuilderSansMedium)
+local fMono = Font.new(Font.fromEnum(Enum.Font.RobotoMono).Family, Enum.FontWeight.Medium)
 
 local Theme = {
-	Window = Color3.fromRGB(13, 19, 15),
-	Sidebar = Color3.fromRGB(10, 15, 12),
-	Row = Color3.fromRGB(20, 30, 24),
-	RowHover = Color3.fromRGB(26, 40, 32),
-	Well = Color3.fromRGB(12, 18, 14),
-	Border = Color3.fromRGB(38, 64, 48),
-	Accent = Color3.fromRGB(46, 204, 113),
-	AccentSoft = Color3.fromRGB(24, 58, 39),
-	AccentBright = Color3.fromRGB(115, 240, 168),
-	Text = Color3.fromRGB(238, 245, 240),
-	Muted = Color3.fromRGB(152, 178, 162),
-	Dim = Color3.fromRGB(108, 134, 118),
-	TrackOff = Color3.fromRGB(30, 44, 36),
-	KnobOff = Color3.fromRGB(165, 186, 173),
-	KnobOn = Color3.fromRGB(245, 252, 247),
-	Amber = Color3.fromRGB(234, 179, 8),
-	Danger = Color3.fromRGB(224, 92, 92),
-	DangerBg = Color3.fromRGB(48, 22, 24),
+	Window      = Color3.fromRGB(13, 19, 15),
+	Sidebar     = Color3.fromRGB(10, 15, 12),
+	Row         = Color3.fromRGB(20, 30, 24),
+	RowHover    = Color3.fromRGB(26, 40, 32),
+	Well        = Color3.fromRGB(12, 18, 14),
+	Border      = Color3.fromRGB(38, 64, 48),
+	Accent      = Color3.fromRGB(46, 204, 113),
+	AccentSoft  = Color3.fromRGB(24, 58, 39),
+	AccentBright= Color3.fromRGB(115, 240, 168),
+	Text        = Color3.fromRGB(238, 245, 240),
+	Muted       = Color3.fromRGB(152, 178, 162),
+	Dim         = Color3.fromRGB(108, 134, 118),
+	TrackOff    = Color3.fromRGB(30, 44, 36),
+	KnobOff     = Color3.fromRGB(165, 186, 173),
+	KnobOn      = Color3.fromRGB(245, 252, 247),
+	Amber       = Color3.fromRGB(234, 179, 8),
+	Danger      = Color3.fromRGB(224, 92, 92),
+	DangerBg    = Color3.fromRGB(48, 22, 24),
 }
 
 local GlowSeq = ColorSequence.new({
@@ -73,64 +73,387 @@ local GlowSeq = ColorSequence.new({
 	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(16, 26, 20)),
 })
 
-local fBold = Font.fromEnum(Enum.Font.BuilderSansBold)
-local fSemi = Font.fromEnum(Enum.Font.BuilderSansMedium)
-local fMono = Font.new(Font.fromEnum(Enum.Font.RobotoMono).Family, Enum.FontWeight.Medium)
+-- ============================================================
+--  KEY SYSTEM
+-- ============================================================
+
+local KGui = Instance.new("ScreenGui")
+KGui.Name           = "TurtleHubKeyGui"
+KGui.ResetOnSpawn   = false
+KGui.IgnoreGuiInset = true
+KGui.DisplayOrder   = 200
+KGui.Parent         = pg
+
+local KOverlay = Instance.new("Frame")
+KOverlay.Name                  = "Overlay"
+KOverlay.Size                  = UDim2.fromScale(1, 1)
+KOverlay.BackgroundColor3      = Color3.fromRGB(0, 0, 0)
+KOverlay.BackgroundTransparency = 0.45
+KOverlay.BorderSizePixel       = 0
+KOverlay.ZIndex                = 1
+KOverlay.Parent                = KGui
+
+local KWin = Instance.new("Frame")
+KWin.Name             = "KeyWindow"
+KWin.Size             = UDim2.fromOffset(440, 310)
+KWin.Position         = UDim2.fromScale(0.5, 0.5)
+KWin.AnchorPoint      = Vector2.new(0.5, 0.5)
+KWin.BackgroundColor3 = Theme.Window
+KWin.BorderSizePixel  = 0
+KWin.ZIndex           = 2
+KWin.Parent           = KGui
+
+local function kCorner(p, px)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, px or 10)
+	c.Parent = p
+end
+
+local function kStroke(p, col, thick)
+	local s = Instance.new("UIStroke")
+	s.Color           = col
+	s.Thickness       = thick or 1.5
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent          = p
+	return s
+end
+
+local function ktw(obj, dur, props)
+	local t = ts:Create(obj, TweenInfo.new(dur, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props)
+	t:Play()
+	return t
+end
+
+kCorner(KWin, 14)
+local KWinStroke = kStroke(KWin, Color3.new(1, 1, 1), 2)
+local KWinGrad   = Instance.new("UIGradient", KWinStroke)
+KWinGrad.Color    = GlowSeq
+KWinGrad.Rotation = 0
+
+local KScale = Instance.new("UIScale", KWin)
+KScale.Scale = 0.88
+ktw(KScale, 0.26, { Scale = 1.0 })
+
+-- Header
+local KHeader = Instance.new("Frame")
+KHeader.Size                  = UDim2.new(1, 0, 0, 72)
+KHeader.BackgroundColor3      = Theme.Sidebar
+KHeader.BackgroundTransparency = 0.1
+KHeader.BorderSizePixel       = 0
+KHeader.ZIndex                = 3
+KHeader.Parent                = KWin
+kCorner(KHeader, 14)
+
+local KHeaderFill = Instance.new("Frame")
+KHeaderFill.Size                  = UDim2.new(1, 0, 0.5, 0)
+KHeaderFill.Position              = UDim2.fromScale(0, 0.5)
+KHeaderFill.BackgroundColor3      = Theme.Sidebar
+KHeaderFill.BackgroundTransparency = 0.1
+KHeaderFill.BorderSizePixel       = 0
+KHeaderFill.ZIndex                = 3
+KHeaderFill.Parent                = KHeader
+
+local KLogo = Instance.new("ImageLabel")
+KLogo.Size        = UDim2.fromOffset(44, 44)
+KLogo.Position    = UDim2.fromOffset(16, 14)
+KLogo.BackgroundColor3 = Theme.Well
+KLogo.Image       = LOGO
+KLogo.ScaleType   = Enum.ScaleType.Crop
+KLogo.ZIndex      = 4
+KLogo.Parent      = KHeader
+kCorner(KLogo, 10)
+kStroke(KLogo, Theme.Border, 1)
+
+local KTitle = Instance.new("TextLabel")
+KTitle.Size               = UDim2.new(1, -76, 0, 24)
+KTitle.Position           = UDim2.fromOffset(70, 13)
+KTitle.BackgroundTransparency = 1
+KTitle.Text               = "TurtleHub"
+KTitle.TextColor3         = Theme.Text
+KTitle.FontFace           = fBold
+KTitle.TextSize           = 20
+KTitle.TextXAlignment     = Enum.TextXAlignment.Left
+KTitle.ZIndex             = 4
+KTitle.Parent             = KHeader
+
+local KSub = Instance.new("TextLabel")
+KSub.Size               = UDim2.new(1, -76, 0, 16)
+KSub.Position           = UDim2.fromOffset(70, 40)
+KSub.BackgroundTransparency = 1
+KSub.Text               = "Key Authentication Required"
+KSub.TextColor3         = Theme.Muted
+KSub.FontFace           = fSemi
+KSub.TextSize           = 12
+KSub.TextXAlignment     = Enum.TextXAlignment.Left
+KSub.ZIndex             = 4
+KSub.Parent             = KHeader
+
+local KRule = Instance.new("Frame")
+KRule.Size                  = UDim2.new(1, -32, 0, 1)
+KRule.Position              = UDim2.fromOffset(16, 72)
+KRule.BackgroundColor3      = Theme.Border
+KRule.BackgroundTransparency = 0.35
+KRule.BorderSizePixel       = 0
+KRule.ZIndex                = 3
+KRule.Parent                = KWin
+
+-- Info box
+local KInfoBox = Instance.new("Frame")
+KInfoBox.Size             = UDim2.new(1, -32, 0, 48)
+KInfoBox.Position         = UDim2.fromOffset(16, 86)
+KInfoBox.BackgroundColor3 = Theme.AccentSoft
+KInfoBox.BackgroundTransparency = 0.3
+KInfoBox.BorderSizePixel  = 0
+KInfoBox.ZIndex           = 3
+KInfoBox.Parent           = KWin
+kCorner(KInfoBox, 9)
+kStroke(KInfoBox, Theme.Accent, 1)
+
+local KInfoDot = Instance.new("Frame")
+KInfoDot.Size             = UDim2.fromOffset(8, 8)
+KInfoDot.Position         = UDim2.fromOffset(14, 20)
+KInfoDot.BackgroundColor3 = Theme.AccentBright
+KInfoDot.BorderSizePixel  = 0
+KInfoDot.ZIndex           = 4
+KInfoDot.Parent           = KInfoBox
+kCorner(KInfoDot, 4)
+
+local KInfoLbl = Instance.new("TextLabel")
+KInfoLbl.Size               = UDim2.new(1, -38, 1, 0)
+KInfoLbl.Position           = UDim2.fromOffset(30, 0)
+KInfoLbl.BackgroundTransparency = 1
+KInfoLbl.Text               = "Get your key from the link below, then paste it here."
+KInfoLbl.TextColor3         = Theme.AccentBright
+KInfoLbl.FontFace           = fSemi
+KInfoLbl.TextSize           = 12
+KInfoLbl.TextXAlignment     = Enum.TextXAlignment.Left
+KInfoLbl.TextWrapped        = true
+KInfoLbl.ZIndex             = 4
+KInfoLbl.Parent             = KInfoBox
+
+-- Input
+local KInputBox = Instance.new("Frame")
+KInputBox.Size             = UDim2.new(1, -32, 0, 42)
+KInputBox.Position         = UDim2.fromOffset(16, 148)
+KInputBox.BackgroundColor3 = Theme.Well
+KInputBox.BackgroundTransparency = 0.1
+KInputBox.BorderSizePixel  = 0
+KInputBox.ZIndex           = 3
+KInputBox.Parent           = KWin
+kCorner(KInputBox, 9)
+local KInputStroke = kStroke(KInputBox, Theme.Border, 1.2)
+
+local KInput = Instance.new("TextBox")
+KInput.Size               = UDim2.new(1, -20, 1, 0)
+KInput.Position           = UDim2.fromOffset(10, 0)
+KInput.BackgroundTransparency = 1
+KInput.PlaceholderText    = "Enter your key..."
+KInput.PlaceholderColor3  = Theme.Dim
+KInput.Text               = ""
+KInput.TextColor3         = Theme.Text
+KInput.FontFace           = fMono
+KInput.TextSize           = 13
+KInput.TextXAlignment     = Enum.TextXAlignment.Left
+KInput.ClearTextOnFocus   = false
+KInput.ZIndex             = 4
+KInput.Parent             = KInputBox
+
+KInput.Focused:Connect(function()
+	ktw(KInputStroke, 0.14, { Color = Theme.Accent })
+end)
+KInput.FocusLost:Connect(function()
+	ktw(KInputStroke, 0.14, { Color = Theme.Border })
+end)
+
+-- Status label
+local KStatusLbl = Instance.new("TextLabel")
+KStatusLbl.Size               = UDim2.new(1, -32, 0, 18)
+KStatusLbl.Position           = UDim2.fromOffset(16, 198)
+KStatusLbl.BackgroundTransparency = 1
+KStatusLbl.Text               = ""
+KStatusLbl.TextColor3         = Theme.Danger
+KStatusLbl.FontFace           = fSemi
+KStatusLbl.TextSize           = 12
+KStatusLbl.TextXAlignment     = Enum.TextXAlignment.Left
+KStatusLbl.ZIndex             = 3
+KStatusLbl.Parent             = KWin
+
+-- Botones
+local KBtnRow = Instance.new("Frame")
+KBtnRow.Size                  = UDim2.new(1, -32, 0, 42)
+KBtnRow.Position              = UDim2.fromOffset(16, 222)
+KBtnRow.BackgroundTransparency = 1
+KBtnRow.ZIndex                = 3
+KBtnRow.Parent                = KWin
+
+local KGetBtn = Instance.new("TextButton")
+KGetBtn.Size             = UDim2.new(0.47, 0, 1, 0)
+KGetBtn.BackgroundColor3 = Theme.Row
+KGetBtn.Text             = "⇗  Get Key"
+KGetBtn.TextColor3       = Theme.AccentBright
+KGetBtn.FontFace         = fSemi
+KGetBtn.TextSize         = 14
+KGetBtn.AutoButtonColor  = false
+KGetBtn.ZIndex           = 4
+KGetBtn.Parent           = KBtnRow
+kCorner(KGetBtn, 9)
+kStroke(KGetBtn, Theme.Accent, 1)
+
+KGetBtn.MouseEnter:Connect(function()
+	ktw(KGetBtn, 0.1, { BackgroundColor3 = Theme.RowHover })
+end)
+KGetBtn.MouseLeave:Connect(function()
+	ktw(KGetBtn, 0.1, { BackgroundColor3 = Theme.Row })
+end)
+
+KGetBtn.MouseButton1Click:Connect(function()
+	local copied = false
+	pcall(function()
+		local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+		if type(clip) == "function" then
+			clip(GET_KEY_URL)
+			copied = true
+		end
+	end)
+	local orig = KGetBtn.Text
+	KGetBtn.Text      = copied and "✓  Copied!" or "✓  Link Ready"
+	KGetBtn.TextColor3 = Theme.Text
+	task.delay(2.2, function()
+		if KGetBtn and KGetBtn.Parent then
+			KGetBtn.Text       = orig
+			KGetBtn.TextColor3 = Theme.AccentBright
+		end
+	end)
+end)
+
+local KSubmitBtn = Instance.new("TextButton")
+KSubmitBtn.Size             = UDim2.new(0.47, 0, 1, 0)
+KSubmitBtn.Position         = UDim2.new(0.53, 0, 0, 0)
+KSubmitBtn.BackgroundColor3 = Theme.AccentSoft
+KSubmitBtn.Text             = "Submit Key"
+KSubmitBtn.TextColor3       = Theme.AccentBright
+KSubmitBtn.FontFace         = fBold
+KSubmitBtn.TextSize         = 14
+KSubmitBtn.AutoButtonColor  = false
+KSubmitBtn.ZIndex           = 4
+KSubmitBtn.Parent           = KBtnRow
+kCorner(KSubmitBtn, 9)
+kStroke(KSubmitBtn, Theme.Accent, 1)
+
+KSubmitBtn.MouseEnter:Connect(function()
+	ktw(KSubmitBtn, 0.1, { BackgroundColor3 = Color3.fromRGB(32, 74, 50) })
+end)
+KSubmitBtn.MouseLeave:Connect(function()
+	ktw(KSubmitBtn, 0.1, { BackgroundColor3 = Theme.AccentSoft })
+end)
+
+local keyValidated = false
+
+local function trySubmitKey()
+	local entered = KInput.Text:match("^%s*(.-)%s*$")
+	if entered == VALID_KEY then
+		keyValidated = true
+		KStatusLbl.Text      = "✓ Key accepted!"
+		KStatusLbl.TextColor3 = Theme.AccentBright
+		ktw(KWin,     0.18, { BackgroundTransparency = 1 })
+		ktw(KOverlay, 0.18, { BackgroundTransparency = 1 })
+		task.delay(0.22, function()
+			if KGui then KGui:Destroy() end
+		end)
+	else
+		KStatusLbl.Text      = "✗ Invalid key. Click 'Get Key' to obtain yours."
+		KStatusLbl.TextColor3 = Theme.Danger
+		ktw(KInputStroke, 0.08, { Color = Theme.Danger })
+		task.delay(1.2, function()
+			if KInputStroke and KInputStroke.Parent then
+				ktw(KInputStroke, 0.14, { Color = Theme.Border })
+			end
+		end)
+	end
+end
+
+KSubmitBtn.MouseButton1Click:Connect(trySubmitKey)
+KInput.FocusLost:Connect(function(enterPressed)
+	if enterPressed then trySubmitKey() end
+end)
+
+-- Glow animado del panel de key
+task.spawn(function()
+	while KGui and KGui.Parent and not keyValidated do
+		KWinGrad.Rotation = (KWinGrad.Rotation + 1.2) % 360
+		task.wait(0.028)
+	end
+end)
+
+-- Bloquear ejecución hasta que valide
+repeat task.wait(0.08) until keyValidated or not (KGui and KGui.Parent)
+if not keyValidated then return end
+
+-- ============================================================
+--  MENÚ PRINCIPAL
+-- ============================================================
+
+local Icons = {
+	Throw    = "rbxassetid://17127979242",
+	Farm     = "rbxassetid://122634913225226",
+	Plot     = "rbxassetid://105642295248032",
+	Areas    = "rbxassetid://72945207836197",
+	Events   = "rbxassetid://105170609500209",
+	Settings = "rbxassetid://117323693178558",
+}
 
 local State = {
-	AutoThrow = false,
-	InstantThrow = false,
-	AlwaysPerfect = true,
-	Target = "Manual",
-	ThrowDelay = 0.20,
-	ThrowPower = 100,
+	AutoThrow       = false,
+	InstantThrow    = false,
+	AlwaysPerfect   = true,
+	Target          = "Manual",
+	ThrowDelay      = 0.20,
+	ThrowPower      = 100,
 
-	AutoTrain = false,
-	AutoCycle = false,
-	AutoClaim = false,
-	AntiAfk = true,
-	TrainTime = 20,
-	ThrowCatches = 5,
+	AutoTrain       = false,
+	AutoCycle       = false,
+	AutoClaim       = false,
+	AntiAfk         = true,
+	TrainTime       = 20,
+	ThrowCatches    = 5,
 
-	AutoEquipBest = false,
-	AutoSell = false,
-	KeepMutated = true,
-	KeepRarity = "Rare",
-	AutoBuyFood = false,
-	AutoUpStand = false,
-	AutoUpFence = false,
+	AutoEquipBest   = false,
+	AutoSell        = false,
+	KeepMutated     = true,
+	KeepRarity      = "Rare",
+	AutoBuyFood     = false,
+	AutoUpStand     = false,
+	AutoUpFence     = false,
 
-	AutoCraft = false,
-	CraftOrder = "Best",
-	AutoEventClaim = false,
-	AutoUseSandwich = false,
-	UseSandwich = "Best",
-	AutoSandwichStack = false,
+	AutoCraft          = false,
+	CraftOrder         = "Best",
+	AutoEventClaim     = false,
+	AutoUseSandwich    = false,
+	UseSandwich        = "Best",
+	AutoSandwichStack  = false,
 
-	AutoSave = true,
-	CooldownHud = true,
-	BgTransparency = 8,
-	BorderGlow = true,
-	GlowSpeed = 90,
-	UiScale = 1.0,
-	ScaleLabel = "100%",
-	ToggleKey = Enum.KeyCode.RightShift,
+	AutoSave        = true,
+	CooldownHud     = true,
+	BgTransparency  = 8,
+	BorderGlow      = true,
+	GlowSpeed       = 90,
+	UiScale         = 1.0,
+	ScaleLabel      = "100%",
+	ToggleKey       = Enum.KeyCode.RightShift,
 }
 
 local SavedKeys = {
-	"AutoThrow", "InstantThrow", "AlwaysPerfect", "Target", "ThrowDelay", "ThrowPower",
-	"AutoTrain", "AutoCycle", "AutoClaim", "AntiAfk", "TrainTime", "ThrowCatches",
-	"AutoEquipBest", "AutoSell", "KeepMutated", "KeepRarity", "AutoBuyFood", "AutoUpStand", "AutoUpFence",
-	"AutoCraft", "CraftOrder", "AutoEventClaim", "AutoUseSandwich", "UseSandwich", "AutoSandwichStack",
-	"AutoSave", "CooldownHud", "BgTransparency", "BorderGlow", "GlowSpeed", "UiScale", "ScaleLabel",
+	"AutoThrow","InstantThrow","AlwaysPerfect","Target","ThrowDelay","ThrowPower",
+	"AutoTrain","AutoCycle","AutoClaim","AntiAfk","TrainTime","ThrowCatches",
+	"AutoEquipBest","AutoSell","KeepMutated","KeepRarity","AutoBuyFood","AutoUpStand","AutoUpFence",
+	"AutoCraft","CraftOrder","AutoEventClaim","AutoUseSandwich","UseSandwich","AutoSandwichStack",
+	"AutoSave","CooldownHud","BgTransparency","BorderGlow","GlowSpeed","UiScale","ScaleLabel",
 }
 
 local function saveCfg()
 	if not State.AutoSave or type(writefile) ~= "function" then return end
 	local out = { ToggleKey = State.ToggleKey.Name }
-	for _, k in pairs(SavedKeys) do
-		out[k] = State[k]
-	end
+	for _, k in pairs(SavedKeys) do out[k] = State[k] end
 	pcall(writefile, CFG_NAME, HttpService:JSONEncode(out))
 end
 
@@ -142,7 +465,6 @@ local function loadCfg()
 	if not okR or type(raw) ~= "string" or raw == "" then return end
 	local okD, data = pcall(HttpService.JSONDecode, HttpService, raw)
 	if not okD or type(data) ~= "table" then return end
-
 	for _, k in pairs(SavedKeys) do
 		if data[k] ~= nil and type(data[k]) == type(State[k]) then
 			State[k] = data[k]
@@ -179,29 +501,27 @@ end
 
 local function stroke(p, col, thick, tr)
 	local s = Instance.new("UIStroke")
-	s.Color = col
-	s.Thickness = thick
-	s.Transparency = tr or 0
+	s.Color           = col
+	s.Thickness       = thick
+	s.Transparency    = tr or 0
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = p
+	s.Parent          = p
 	return s
 end
 
-
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "TurtleHubGui"
-Gui.ResetOnSpawn = false
-Gui.IgnoreGuiInset = true
-Gui.AutoLocalize = false
-Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Gui.DisplayOrder = 100
-Gui.Parent = pg
+Gui.Name            = "TurtleHubGui"
+Gui.ResetOnSpawn    = false
+Gui.IgnoreGuiInset  = true
+Gui.AutoLocalize    = false
+Gui.ZIndexBehavior  = Enum.ZIndexBehavior.Sibling
+Gui.DisplayOrder    = 100
+Gui.Parent          = pg
 
 local alive = true
 track(Gui.Destroying:Connect(function()
 	alive = false
 end))
--- game hides guis on throws
 track(Gui:GetPropertyChangedSignal("Enabled"):Connect(function()
 	if alive and not Gui.Enabled then
 		Gui.Enabled = true
@@ -211,60 +531,58 @@ end))
 local ORB_POS = UDim2.new(1, -80, 0, 96)
 
 local OrbButton = Instance.new("ImageButton")
-OrbButton.Name = "FloatingOrb"
-OrbButton.Size = UDim2.fromOffset(58, 58)
-OrbButton.Position = ORB_POS
+OrbButton.Name               = "FloatingOrb"
+OrbButton.Size               = UDim2.fromOffset(58, 58)
+OrbButton.Position           = ORB_POS
 OrbButton.BackgroundTransparency = 1
-OrbButton.AutoButtonColor = false
-OrbButton.Image = ""
-OrbButton.ZIndex = 30
-OrbButton.Parent = Gui
+OrbButton.AutoButtonColor    = false
+OrbButton.Image              = ""
+OrbButton.ZIndex             = 30
+OrbButton.Parent             = Gui
 corner(OrbButton, 0, 1)
 
 local OrbScale = Instance.new("UIScale")
-OrbScale.Scale = 1
+OrbScale.Scale  = 1
 OrbScale.Parent = OrbButton
 
 local OrbStroke = stroke(OrbButton, Color3.fromRGB(34, 88, 54), 1.4, 0)
 
 local OrbLogo = Instance.new("ImageLabel")
-OrbLogo.Name = "Logo"
-OrbLogo.Size = UDim2.fromScale(1, 1)
+OrbLogo.Name                  = "Logo"
+OrbLogo.Size                  = UDim2.fromScale(1, 1)
 OrbLogo.BackgroundTransparency = 1
-OrbLogo.Image = LOGO
-OrbLogo.ScaleType = Enum.ScaleType.Crop
-OrbLogo.ZIndex = 31
-OrbLogo.Parent = OrbButton
+OrbLogo.Image                 = LOGO
+OrbLogo.ScaleType             = Enum.ScaleType.Crop
+OrbLogo.ZIndex                = 31
+OrbLogo.Parent                = OrbButton
 corner(OrbLogo, 0, 1)
 
 local WIN_W, WIN_H = 640, 446
-local SIDEBAR_W = 168
+local SIDEBAR_W    = 168
 
 local Window = Instance.new("Frame")
-Window.Name = "MainWindow"
-Window.Size = UDim2.fromOffset(WIN_W, WIN_H)
-Window.Position = UDim2.fromScale(0.5, 0.5)
-Window.AnchorPoint = Vector2.new(0.5, 0.5)
+Window.Name             = "MainWindow"
+Window.Size             = UDim2.fromOffset(WIN_W, WIN_H)
+Window.Position         = UDim2.fromScale(0.5, 0.5)
+Window.AnchorPoint      = Vector2.new(0.5, 0.5)
 Window.BackgroundColor3 = Theme.Window
 Window.BackgroundTransparency = State.BgTransparency / 100
-Window.BorderSizePixel = 0
-Window.Active = true
-Window.Visible = true
-Window.ZIndex = 10
-Window.Parent = Gui
+Window.BorderSizePixel  = 0
+Window.Active           = true
+Window.Visible          = true
+Window.ZIndex           = 10
+Window.Parent           = Gui
 corner(Window, 14, 0)
 
-local WinScale = Instance.new("UIScale", Window)
-local WinStroke = stroke(Window, Color3.new(1, 1, 1), 2.0, 0)
-local WinGrad = Instance.new("UIGradient", WinStroke)
-WinGrad.Color = GlowSeq
-WinGrad.Rotation = 0
-
-local isMobile = uis.TouchEnabled and not uis.KeyboardEnabled
+local WinScale       = Instance.new("UIScale", Window)
+local WinStroke      = stroke(Window, Color3.new(1, 1, 1), 2.0, 0)
+local WinGrad        = Instance.new("UIGradient", WinStroke)
+WinGrad.Color        = GlowSeq
+WinGrad.Rotation     = 0
 
 local function getScale()
 	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+	local vp  = cam and cam.ViewportSize or Vector2.new(1920, 1080)
 	local pad = isMobile and 20 or 40
 	local fit = math.min((vp.X - pad) / WIN_W, (vp.Y - pad) / WIN_H, 1.0)
 	return math.clamp(fit * State.UiScale, 0.48, 1.45)
@@ -272,180 +590,179 @@ end
 WinScale.Scale = getScale()
 
 local Sidebar = Instance.new("Frame")
-Sidebar.Name = "Sidebar"
-Sidebar.Size = UDim2.new(0, SIDEBAR_W, 1, -16)
-Sidebar.Position = UDim2.fromOffset(8, 8)
-Sidebar.BackgroundColor3 = Theme.Sidebar
+Sidebar.Name                  = "Sidebar"
+Sidebar.Size                  = UDim2.new(0, SIDEBAR_W, 1, -16)
+Sidebar.Position              = UDim2.fromOffset(8, 8)
+Sidebar.BackgroundColor3      = Theme.Sidebar
 Sidebar.BackgroundTransparency = math.clamp(State.BgTransparency / 100 + 0.04, 0, 0.85)
-Sidebar.BorderSizePixel = 0
-Sidebar.ZIndex = 11
-Sidebar.Parent = Window
+Sidebar.BorderSizePixel       = 0
+Sidebar.ZIndex                = 11
+Sidebar.Parent                = Window
 corner(Sidebar, 10, 0)
 stroke(Sidebar, Theme.Border, 1, 0.45)
 
 local BrandBox = Instance.new("Frame")
-BrandBox.Name = "Brand"
-BrandBox.Size = UDim2.new(1, 0, 0, 56)
+BrandBox.Name                  = "Brand"
+BrandBox.Size                  = UDim2.new(1, 0, 0, 56)
 BrandBox.BackgroundTransparency = 1
-BrandBox.ZIndex = 12
-BrandBox.Parent = Sidebar
+BrandBox.ZIndex                = 12
+BrandBox.Parent                = Sidebar
 
 local BrandLogo = Instance.new("ImageLabel")
-BrandLogo.Size = UDim2.fromOffset(34, 34)
-BrandLogo.Position = UDim2.fromOffset(12, 11)
+BrandLogo.Size             = UDim2.fromOffset(34, 34)
+BrandLogo.Position         = UDim2.fromOffset(12, 11)
 BrandLogo.BackgroundColor3 = Theme.Well
-BrandLogo.Image = LOGO
-BrandLogo.ScaleType = Enum.ScaleType.Crop
-BrandLogo.ZIndex = 13
-BrandLogo.Parent = BrandBox
+BrandLogo.Image            = LOGO
+BrandLogo.ScaleType        = Enum.ScaleType.Crop
+BrandLogo.ZIndex           = 13
+BrandLogo.Parent           = BrandBox
 corner(BrandLogo, 0, 1)
 stroke(BrandLogo, Theme.Border, 1, 0.3)
 
 local BrandTitle = Instance.new("TextLabel")
-BrandTitle.Size = UDim2.new(1, -56, 0, 18)
-BrandTitle.Position = UDim2.fromOffset(54, 10)
+BrandTitle.Size               = UDim2.new(1, -56, 0, 18)
+BrandTitle.Position           = UDim2.fromOffset(54, 10)
 BrandTitle.BackgroundTransparency = 1
-BrandTitle.Text = "TurtleHub"
-BrandTitle.TextColor3 = Theme.Text
-BrandTitle.FontFace = fBold
-BrandTitle.TextSize = 16
-BrandTitle.TextXAlignment = Enum.TextXAlignment.Left
-BrandTitle.ZIndex = 13
-BrandTitle.Parent = BrandBox
+BrandTitle.Text               = "TurtleHub"
+BrandTitle.TextColor3         = Theme.Text
+BrandTitle.FontFace           = fBold
+BrandTitle.TextSize           = 16
+BrandTitle.TextXAlignment     = Enum.TextXAlignment.Left
+BrandTitle.ZIndex             = 13
+BrandTitle.Parent             = BrandBox
 
 local SideStatusRow = Instance.new("Frame")
-SideStatusRow.Size = UDim2.new(1, -56, 0, 14)
-SideStatusRow.Position = UDim2.fromOffset(54, 30)
+SideStatusRow.Size                  = UDim2.new(1, -56, 0, 14)
+SideStatusRow.Position              = UDim2.fromOffset(54, 30)
 SideStatusRow.BackgroundTransparency = 1
-SideStatusRow.ZIndex = 13
-SideStatusRow.Parent = BrandBox
+SideStatusRow.ZIndex                = 13
+SideStatusRow.Parent                = BrandBox
 
 local SideStatusDot = Instance.new("Frame")
-SideStatusDot.Size = UDim2.fromOffset(7, 7)
-SideStatusDot.Position = UDim2.new(0, 0, 0.5, -3)
+SideStatusDot.Size             = UDim2.fromOffset(7, 7)
+SideStatusDot.Position         = UDim2.new(0, 0, 0.5, -3)
 SideStatusDot.BackgroundColor3 = Theme.Dim
-SideStatusDot.BorderSizePixel = 0
-SideStatusDot.ZIndex = 14
-SideStatusDot.Parent = SideStatusRow
+SideStatusDot.BorderSizePixel  = 0
+SideStatusDot.ZIndex           = 14
+SideStatusDot.Parent           = SideStatusRow
 corner(SideStatusDot, 0, 1)
 
 local SideStatusLbl = Instance.new("TextLabel")
-SideStatusLbl.Size = UDim2.new(1, -12, 1, 0)
-SideStatusLbl.Position = UDim2.fromOffset(12, 0)
+SideStatusLbl.Size               = UDim2.new(1, -12, 1, 0)
+SideStatusLbl.Position           = UDim2.fromOffset(12, 0)
 SideStatusLbl.BackgroundTransparency = 1
-SideStatusLbl.Text = "Idle"
-SideStatusLbl.TextColor3 = Theme.Muted
-SideStatusLbl.FontFace = fSemi
-SideStatusLbl.TextSize = 12
-SideStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
-SideStatusLbl.ZIndex = 14
-SideStatusLbl.Parent = SideStatusRow
+SideStatusLbl.Text               = "Idle"
+SideStatusLbl.TextColor3         = Theme.Muted
+SideStatusLbl.FontFace           = fSemi
+SideStatusLbl.TextSize           = 12
+SideStatusLbl.TextXAlignment     = Enum.TextXAlignment.Left
+SideStatusLbl.ZIndex             = 14
+SideStatusLbl.Parent             = SideStatusRow
 
 local BrandRule = Instance.new("Frame")
-BrandRule.Size = UDim2.new(1, -20, 0, 1)
-BrandRule.Position = UDim2.fromOffset(10, 56)
-BrandRule.BackgroundColor3 = Theme.Border
+BrandRule.Size                  = UDim2.new(1, -20, 0, 1)
+BrandRule.Position              = UDim2.fromOffset(10, 56)
+BrandRule.BackgroundColor3      = Theme.Border
 BrandRule.BackgroundTransparency = 0.4
-BrandRule.BorderSizePixel = 0
-BrandRule.ZIndex = 12
-BrandRule.Parent = Sidebar
+BrandRule.BorderSizePixel       = 0
+BrandRule.ZIndex                = 12
+BrandRule.Parent                = Sidebar
 
 local NavContainer = Instance.new("Frame")
-NavContainer.Name = "NavContainer"
-NavContainer.Size = UDim2.new(1, -16, 1, -142)
-NavContainer.Position = UDim2.fromOffset(8, 66)
+NavContainer.Name                  = "NavContainer"
+NavContainer.Size                  = UDim2.new(1, -16, 1, -142)
+NavContainer.Position              = UDim2.fromOffset(8, 66)
 NavContainer.BackgroundTransparency = 1
-NavContainer.ZIndex = 12
-NavContainer.Parent = Sidebar
+NavContainer.ZIndex                = 12
+NavContainer.Parent                = Sidebar
 
 local ActiveHighlight = Instance.new("Frame")
-ActiveHighlight.Name = "ActiveHighlight"
-ActiveHighlight.Size = UDim2.new(1, 0, 0, 38)
-ActiveHighlight.Position = UDim2.fromOffset(0, 0)
+ActiveHighlight.Name             = "ActiveHighlight"
+ActiveHighlight.Size             = UDim2.new(1, 0, 0, 38)
+ActiveHighlight.Position         = UDim2.fromOffset(0, 0)
 ActiveHighlight.BackgroundColor3 = Theme.AccentSoft
 ActiveHighlight.BackgroundTransparency = 0.25
-ActiveHighlight.BorderSizePixel = 0
-ActiveHighlight.ZIndex = 12
-ActiveHighlight.Parent = NavContainer
+ActiveHighlight.BorderSizePixel  = 0
+ActiveHighlight.ZIndex           = 12
+ActiveHighlight.Parent           = NavContainer
 corner(ActiveHighlight, 8, 0)
 stroke(ActiveHighlight, Theme.Accent, 1, 0.55)
 
 local ActiveBar = Instance.new("Frame")
-ActiveBar.Size = UDim2.fromOffset(3, 18)
-ActiveBar.Position = UDim2.new(0, 5, 0.5, -9)
+ActiveBar.Size             = UDim2.fromOffset(3, 18)
+ActiveBar.Position         = UDim2.new(0, 5, 0.5, -9)
 ActiveBar.BackgroundColor3 = Theme.AccentBright
-ActiveBar.BorderSizePixel = 0
-ActiveBar.ZIndex = 14
-ActiveBar.Parent = ActiveHighlight
+ActiveBar.BorderSizePixel  = 0
+ActiveBar.ZIndex           = 14
+ActiveBar.Parent           = ActiveHighlight
 corner(ActiveBar, 0, 1)
 
 local NavButtonsFrame = Instance.new("Frame")
-NavButtonsFrame.Name = "NavButtons"
-NavButtonsFrame.Size = UDim2.fromScale(1, 1)
+NavButtonsFrame.Name                  = "NavButtons"
+NavButtonsFrame.Size                  = UDim2.fromScale(1, 1)
 NavButtonsFrame.BackgroundTransparency = 1
-NavButtonsFrame.ZIndex = 13
-NavButtonsFrame.Parent = NavContainer
+NavButtonsFrame.ZIndex                = 13
+NavButtonsFrame.Parent                = NavContainer
 
 local NavLayout = Instance.new("UIListLayout")
-NavLayout.Padding = UDim.new(0, 5)
-NavLayout.SortOrder = Enum.SortOrder.LayoutOrder
-NavLayout.Parent = NavButtonsFrame
+NavLayout.Padding    = UDim.new(0, 5)
+NavLayout.SortOrder  = Enum.SortOrder.LayoutOrder
+NavLayout.Parent     = NavButtonsFrame
 
 local DISCORD_CODE = "AugdP7Jbsb"
-local DISCORD_URL = "https://discord.gg/" .. DISCORD_CODE
+local DISCORD_URL  = "https://discord.gg/" .. DISCORD_CODE
 local DISCORD_ICON = "rbxthumb://type=Asset&id=10367063084&w=150&h=150"
 
 local DiscordSideBtn = Instance.new("TextButton")
-DiscordSideBtn.Name = "DiscordBtn"
-DiscordSideBtn.Size = UDim2.new(1, -20, 0, 30)
-DiscordSideBtn.Position = UDim2.new(0, 10, 1, -70)
+DiscordSideBtn.Name             = "DiscordBtn"
+DiscordSideBtn.Size             = UDim2.new(1, -20, 0, 30)
+DiscordSideBtn.Position         = UDim2.new(0, 10, 1, -70)
 DiscordSideBtn.BackgroundColor3 = Theme.AccentSoft
 DiscordSideBtn.BackgroundTransparency = 0.2
-DiscordSideBtn.Text = ""
-DiscordSideBtn.AutoButtonColor = false
-DiscordSideBtn.ZIndex = 13
-DiscordSideBtn.Parent = Sidebar
+DiscordSideBtn.Text             = ""
+DiscordSideBtn.AutoButtonColor  = false
+DiscordSideBtn.ZIndex           = 13
+DiscordSideBtn.Parent           = Sidebar
 corner(DiscordSideBtn, 7, 0)
 stroke(DiscordSideBtn, Theme.Accent, 1, 0.5)
 
 local DiscordIconWrap = Instance.new("Frame")
-DiscordIconWrap.Name = "IconWrap"
-DiscordIconWrap.Size = UDim2.fromOffset(18, 18)
-DiscordIconWrap.Position = UDim2.new(0, 9, 0.5, -9)
+DiscordIconWrap.Name             = "IconWrap"
+DiscordIconWrap.Size             = UDim2.fromOffset(18, 18)
+DiscordIconWrap.Position         = UDim2.new(0, 9, 0.5, -9)
 DiscordIconWrap.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
-DiscordIconWrap.BorderSizePixel = 0
-DiscordIconWrap.ZIndex = 14
-DiscordIconWrap.Parent = DiscordSideBtn
+DiscordIconWrap.BorderSizePixel  = 0
+DiscordIconWrap.ZIndex           = 14
+DiscordIconWrap.Parent           = DiscordSideBtn
 corner(DiscordIconWrap, 6, 0)
 
 local DiscordSideIcon = Instance.new("ImageLabel")
-DiscordSideIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-DiscordSideIcon.Size = UDim2.fromOffset(15, 12)
-DiscordSideIcon.Position = UDim2.fromScale(0.5, 0.5)
+DiscordSideIcon.AnchorPoint        = Vector2.new(0.5, 0.5)
+DiscordSideIcon.Size               = UDim2.fromOffset(15, 12)
+DiscordSideIcon.Position           = UDim2.fromScale(0.5, 0.5)
 DiscordSideIcon.BackgroundTransparency = 1
-DiscordSideIcon.Image = DISCORD_ICON
-DiscordSideIcon.ScaleType = Enum.ScaleType.Stretch
-DiscordSideIcon.ZIndex = 15
-DiscordSideIcon.Parent = DiscordIconWrap
+DiscordSideIcon.Image              = DISCORD_ICON
+DiscordSideIcon.ScaleType          = Enum.ScaleType.Stretch
+DiscordSideIcon.ZIndex             = 15
+DiscordSideIcon.Parent             = DiscordIconWrap
 corner(DiscordSideIcon, 3, 0)
 
 local DiscordSideLbl = Instance.new("TextLabel")
-DiscordSideLbl.Size = UDim2.new(1, -36, 1, 0)
-DiscordSideLbl.Position = UDim2.fromOffset(33, 0)
+DiscordSideLbl.Size               = UDim2.new(1, -36, 1, 0)
+DiscordSideLbl.Position           = UDim2.fromOffset(33, 0)
 DiscordSideLbl.BackgroundTransparency = 1
-DiscordSideLbl.Text = "Discord"
-DiscordSideLbl.TextColor3 = Theme.AccentBright
-DiscordSideLbl.FontFace = fSemi
-DiscordSideLbl.TextSize = 12
-DiscordSideLbl.TextXAlignment = Enum.TextXAlignment.Left
-DiscordSideLbl.ZIndex = 14
-DiscordSideLbl.Parent = DiscordSideBtn
+DiscordSideLbl.Text               = "Discord"
+DiscordSideLbl.TextColor3         = Theme.AccentBright
+DiscordSideLbl.FontFace           = fSemi
+DiscordSideLbl.TextSize           = 12
+DiscordSideLbl.TextXAlignment     = Enum.TextXAlignment.Left
+DiscordSideLbl.ZIndex             = 14
+DiscordSideLbl.Parent             = DiscordSideBtn
 
 local discordCooldown = false
 DiscordSideBtn.MouseButton1Click:Connect(function()
 	if discordCooldown then return end
 	discordCooldown = true
-
 	local copied = false
 	pcall(function()
 		local clip = setclipboard or toclipboard or (Clipboard and Clipboard.set)
@@ -454,7 +771,6 @@ DiscordSideBtn.MouseButton1Click:Connect(function()
 			copied = true
 		end
 	end)
-
 	if not isMobile then
 		local req = (type(request) == "function" and request)
 			or (type(http_request) == "function" and http_request)
@@ -463,16 +779,16 @@ DiscordSideBtn.MouseButton1Click:Connect(function()
 		if req then
 			task.spawn(function()
 				local ok, res = pcall(req, {
-					Url = "http://127.0.0.1:6463/rpc?v=1",
+					Url    = "http://127.0.0.1:6463/rpc?v=1",
 					Method = "POST",
 					Headers = {
 						["Content-Type"] = "application/json",
-						["Origin"] = "https://discord.com",
+						["Origin"]       = "https://discord.com",
 					},
 					Body = HttpService:JSONEncode({
-						cmd = "INVITE_BROWSER",
+						cmd   = "INVITE_BROWSER",
 						nonce = HttpService:GenerateGUID(false),
-						args = { code = DISCORD_CODE },
+						args  = { code = DISCORD_CODE },
 					}),
 				})
 				if ok and res and (res.StatusCode == 200 or res.Success) then
@@ -481,12 +797,11 @@ DiscordSideBtn.MouseButton1Click:Connect(function()
 			end)
 		end
 	end
-
-	DiscordSideLbl.Text = copied and "Copied!" or "J3EqkKCS2B"
+	DiscordSideLbl.Text      = copied and "Copied!" or "J3EqkKCS2B"
 	DiscordSideLbl.TextColor3 = Theme.Text
 	task.delay(2.2, function()
 		if DiscordSideLbl and DiscordSideLbl.Parent then
-			DiscordSideLbl.Text = "Discord"
+			DiscordSideLbl.Text      = "Discord"
 			DiscordSideLbl.TextColor3 = Theme.AccentBright
 		end
 		discordCooldown = false
@@ -494,84 +809,84 @@ DiscordSideBtn.MouseButton1Click:Connect(function()
 end)
 
 local FooterLbl = Instance.new("TextLabel")
-FooterLbl.Size = UDim2.new(1, -20, 0, 26)
-FooterLbl.Position = UDim2.new(0, 10, 1, -34)
-FooterLbl.BackgroundColor3 = Theme.Well
+FooterLbl.Size                  = UDim2.new(1, -20, 0, 26)
+FooterLbl.Position              = UDim2.new(0, 10, 1, -34)
+FooterLbl.BackgroundColor3      = Theme.Well
 FooterLbl.BackgroundTransparency = 0.25
-FooterLbl.Text = isMobile and "Tap Orb" or State.ToggleKey.Name
-FooterLbl.TextColor3 = Theme.Dim
-FooterLbl.FontFace = fMono
-FooterLbl.TextSize = 11
-FooterLbl.ZIndex = 13
-FooterLbl.Parent = Sidebar
+FooterLbl.Text                  = isMobile and "Tap Orb" or State.ToggleKey.Name
+FooterLbl.TextColor3            = Theme.Dim
+FooterLbl.FontFace              = fMono
+FooterLbl.TextSize              = 11
+FooterLbl.ZIndex                = 13
+FooterLbl.Parent                = Sidebar
 corner(FooterLbl, 7, 0)
 
 local WORK_X = SIDEBAR_W + 18
 
 local Workspace = Instance.new("Frame")
-Workspace.Name = "Workspace"
-Workspace.Size = UDim2.new(1, -WORK_X, 1, 0)
-Workspace.Position = UDim2.fromOffset(WORK_X, 0)
+Workspace.Name                  = "Workspace"
+Workspace.Size                  = UDim2.new(1, -WORK_X, 1, 0)
+Workspace.Position              = UDim2.fromOffset(WORK_X, 0)
 Workspace.BackgroundTransparency = 1
-Workspace.ZIndex = 11
-Workspace.Parent = Window
+Workspace.ZIndex                = 11
+Workspace.Parent                = Window
 
 local TopHeader = Instance.new("Frame")
-TopHeader.Name = "TopHeader"
-TopHeader.Size = UDim2.new(1, -14, 0, 48)
+TopHeader.Name                  = "TopHeader"
+TopHeader.Size                  = UDim2.new(1, -14, 0, 48)
 TopHeader.BackgroundTransparency = 1
-TopHeader.ZIndex = 12
-TopHeader.Parent = Workspace
+TopHeader.ZIndex                = 12
+TopHeader.Parent                = Workspace
 
 local PageIcon = Instance.new("ImageLabel")
-PageIcon.Name = "PageIcon"
-PageIcon.Size = UDim2.fromOffset(18, 18)
-PageIcon.Position = UDim2.new(0, 2, 0.5, -9)
+PageIcon.Name                  = "PageIcon"
+PageIcon.Size                  = UDim2.fromOffset(18, 18)
+PageIcon.Position              = UDim2.new(0, 2, 0.5, -9)
 PageIcon.BackgroundTransparency = 1
-PageIcon.Image = Icons.Throw
-PageIcon.ScaleType = Enum.ScaleType.Fit
-PageIcon.ZIndex = 13
-PageIcon.Parent = TopHeader
+PageIcon.Image                 = Icons.Throw
+PageIcon.ScaleType             = Enum.ScaleType.Fit
+PageIcon.ZIndex                = 13
+PageIcon.Parent                = TopHeader
 
 local PageTitle = Instance.new("TextLabel")
-PageTitle.Size = UDim2.new(1, -144, 1, 0)
-PageTitle.Position = UDim2.fromOffset(26, 0)
+PageTitle.Size               = UDim2.new(1, -144, 1, 0)
+PageTitle.Position           = UDim2.fromOffset(26, 0)
 PageTitle.BackgroundTransparency = 1
-PageTitle.Text = "Throw"
-PageTitle.TextColor3 = Theme.Text
-PageTitle.FontFace = fBold
-PageTitle.TextSize = 16
-PageTitle.TextXAlignment = Enum.TextXAlignment.Left
-PageTitle.ZIndex = 13
-PageTitle.Parent = TopHeader
+PageTitle.Text               = "Throw"
+PageTitle.TextColor3         = Theme.Text
+PageTitle.FontFace           = fBold
+PageTitle.TextSize           = 16
+PageTitle.TextXAlignment     = Enum.TextXAlignment.Left
+PageTitle.ZIndex             = 13
+PageTitle.Parent             = TopHeader
 
 local StatusBadge = Instance.new("TextLabel")
-StatusBadge.Size = UDim2.fromOffset(64, 24)
-StatusBadge.Position = UDim2.new(1, -98, 0.5, -12)
+StatusBadge.Size             = UDim2.fromOffset(64, 24)
+StatusBadge.Position         = UDim2.new(1, -98, 0.5, -12)
 StatusBadge.BackgroundColor3 = Theme.Row
 StatusBadge.BackgroundTransparency = 0.15
-StatusBadge.Text = "Idle"
-StatusBadge.TextColor3 = Theme.Muted
-StatusBadge.FontFace = fMono
-StatusBadge.TextSize = 11
-StatusBadge.ZIndex = 13
-StatusBadge.Parent = TopHeader
+StatusBadge.Text             = "Idle"
+StatusBadge.TextColor3       = Theme.Muted
+StatusBadge.FontFace         = fMono
+StatusBadge.TextSize         = 11
+StatusBadge.ZIndex           = 13
+StatusBadge.Parent           = TopHeader
 corner(StatusBadge, 7, 0)
 stroke(StatusBadge, Theme.Border, 1, 0.35)
 
 local MinBtn = Instance.new("TextButton")
-MinBtn.Name = "MinBtn"
-MinBtn.Size = UDim2.fromOffset(28, 28)
-MinBtn.Position = UDim2.new(1, -28, 0.5, -14)
+MinBtn.Name             = "MinBtn"
+MinBtn.Size             = UDim2.fromOffset(28, 28)
+MinBtn.Position         = UDim2.new(1, -28, 0.5, -14)
 MinBtn.BackgroundColor3 = Theme.Row
 MinBtn.BackgroundTransparency = 0.15
-MinBtn.Text = "—"
-MinBtn.TextColor3 = Theme.Muted
-MinBtn.FontFace = fBold
-MinBtn.TextSize = 14
-MinBtn.AutoButtonColor = false
-MinBtn.ZIndex = 14
-MinBtn.Parent = TopHeader
+MinBtn.Text             = "—"
+MinBtn.TextColor3       = Theme.Muted
+MinBtn.FontFace         = fBold
+MinBtn.TextSize         = 14
+MinBtn.AutoButtonColor  = false
+MinBtn.ZIndex           = 14
+MinBtn.Parent           = TopHeader
 corner(MinBtn, 7, 0)
 stroke(MinBtn, Theme.Border, 1, 0.35)
 
@@ -583,43 +898,42 @@ MinBtn.MouseLeave:Connect(function()
 end)
 
 local HeaderRule = Instance.new("Frame")
-HeaderRule.Size = UDim2.new(1, -14, 0, 1)
-HeaderRule.Position = UDim2.fromOffset(0, 48)
-HeaderRule.BackgroundColor3 = Theme.Border
+HeaderRule.Size                  = UDim2.new(1, -14, 0, 1)
+HeaderRule.Position              = UDim2.fromOffset(0, 48)
+HeaderRule.BackgroundColor3      = Theme.Border
 HeaderRule.BackgroundTransparency = 0.45
-HeaderRule.BorderSizePixel = 0
-HeaderRule.ZIndex = 12
-HeaderRule.Parent = Workspace
+HeaderRule.BorderSizePixel       = 0
+HeaderRule.ZIndex                = 12
+HeaderRule.Parent                = Workspace
 
 local PagesHost = Instance.new("Frame")
-PagesHost.Name = "PagesHost"
-PagesHost.Size = UDim2.new(1, -14, 1, -64)
-PagesHost.Position = UDim2.fromOffset(0, 56)
+PagesHost.Name              = "PagesHost"
+PagesHost.Size              = UDim2.new(1, -14, 1, -64)
+PagesHost.Position          = UDim2.fromOffset(0, 56)
 PagesHost.BackgroundTransparency = 1
-PagesHost.ClipsDescendants = true
-PagesHost.ZIndex = 12
-PagesHost.Parent = Workspace
-
+PagesHost.ClipsDescendants  = true
+PagesHost.ZIndex            = 12
+PagesHost.Parent            = Workspace
 
 local surfaces = {}
 local function addSurface(inst, off)
 	table.insert(surfaces, { inst = inst, off = off })
 end
 
-local insetY = GuiService:GetGuiInset().Y
-local HUD_POS = UDim2.fromOffset(14, (insetY > 0 and insetY or 58) + 12)
+local insetY   = GuiService:GetGuiInset().Y
+local HUD_POS  = UDim2.fromOffset(14, (insetY > 0 and insetY or 58) + 12)
 
 local HudBox = Instance.new("Frame")
-HudBox.Name = "CooldownHud"
-HudBox.Size = UDim2.fromOffset(192, 128)
-HudBox.Position = HUD_POS
+HudBox.Name             = "CooldownHud"
+HudBox.Size             = UDim2.fromOffset(192, 128)
+HudBox.Position         = HUD_POS
 HudBox.BackgroundColor3 = Theme.Window
 HudBox.BackgroundTransparency = State.BgTransparency / 100
-HudBox.BorderSizePixel = 0
-HudBox.Active = true
-HudBox.Visible = false
-HudBox.ZIndex = 20
-HudBox.Parent = Gui
+HudBox.BorderSizePixel  = 0
+HudBox.Active           = true
+HudBox.Visible          = false
+HudBox.ZIndex           = 20
+HudBox.Parent           = Gui
 corner(HudBox, 10, 0)
 addSurface(HudBox, 0)
 
@@ -627,134 +941,134 @@ local HudScale = Instance.new("UIScale", HudBox)
 HudScale.Scale = math.clamp(getScale(), 0.62, 1.0)
 
 local HudStroke = stroke(HudBox, Color3.new(1, 1, 1), 1.6, 0)
-local HudGrad = Instance.new("UIGradient", HudStroke)
-HudGrad.Color = GlowSeq
+local HudGrad   = Instance.new("UIGradient", HudStroke)
+HudGrad.Color    = GlowSeq
 HudGrad.Rotation = 15
 
 local HudDot = Instance.new("Frame")
-HudDot.Size = UDim2.fromOffset(7, 7)
-HudDot.Position = UDim2.fromOffset(10, 14)
+HudDot.Size             = UDim2.fromOffset(7, 7)
+HudDot.Position         = UDim2.fromOffset(10, 14)
 HudDot.BackgroundColor3 = Theme.AccentBright
-HudDot.BorderSizePixel = 0
-HudDot.ZIndex = 21
-HudDot.Parent = HudBox
+HudDot.BorderSizePixel  = 0
+HudDot.ZIndex           = 21
+HudDot.Parent           = HudBox
 corner(HudDot, 0, 1)
 
 local HudModeLbl = Instance.new("TextLabel")
-HudModeLbl.Size = UDim2.fromOffset(96, 18)
-HudModeLbl.Position = UDim2.fromOffset(22, 8)
+HudModeLbl.Size               = UDim2.fromOffset(96, 18)
+HudModeLbl.Position           = UDim2.fromOffset(22, 8)
 HudModeLbl.BackgroundTransparency = 1
-HudModeLbl.Text = "Auto Cycle"
-HudModeLbl.TextColor3 = Theme.Text
-HudModeLbl.FontFace = fBold
-HudModeLbl.TextSize = 12
-HudModeLbl.TextXAlignment = Enum.TextXAlignment.Left
-HudModeLbl.ZIndex = 21
-HudModeLbl.Parent = HudBox
+HudModeLbl.Text               = "Auto Cycle"
+HudModeLbl.TextColor3         = Theme.Text
+HudModeLbl.FontFace           = fBold
+HudModeLbl.TextSize           = 12
+HudModeLbl.TextXAlignment     = Enum.TextXAlignment.Left
+HudModeLbl.ZIndex             = 21
+HudModeLbl.Parent             = HudBox
 
 local HudPhasePill = Instance.new("TextLabel")
-HudPhasePill.Size = UDim2.fromOffset(58, 18)
-HudPhasePill.Position = UDim2.new(1, -68, 0, 8)
+HudPhasePill.Size             = UDim2.fromOffset(58, 18)
+HudPhasePill.Position         = UDim2.new(1, -68, 0, 8)
 HudPhasePill.BackgroundColor3 = Theme.AccentSoft
 HudPhasePill.BackgroundTransparency = 0.2
-HudPhasePill.Text = "TRAIN"
-HudPhasePill.TextColor3 = Theme.AccentBright
-HudPhasePill.FontFace = fMono
-HudPhasePill.TextSize = 10
-HudPhasePill.ZIndex = 21
-HudPhasePill.Parent = HudBox
+HudPhasePill.Text             = "TRAIN"
+HudPhasePill.TextColor3       = Theme.AccentBright
+HudPhasePill.FontFace         = fMono
+HudPhasePill.TextSize         = 10
+HudPhasePill.ZIndex           = 21
+HudPhasePill.Parent           = HudBox
 corner(HudPhasePill, 5, 0)
 local HudPhaseStroke = stroke(HudPhasePill, Theme.Accent, 1, 0.5)
 
 local HudRule = Instance.new("Frame")
-HudRule.Size = UDim2.new(1, -20, 0, 1)
-HudRule.Position = UDim2.fromOffset(10, 32)
-HudRule.BackgroundColor3 = Theme.Border
+HudRule.Size                  = UDim2.new(1, -20, 0, 1)
+HudRule.Position              = UDim2.fromOffset(10, 32)
+HudRule.BackgroundColor3      = Theme.Border
 HudRule.BackgroundTransparency = 0.45
-HudRule.BorderSizePixel = 0
-HudRule.ZIndex = 21
-HudRule.Parent = HudBox
+HudRule.BorderSizePixel       = 0
+HudRule.ZIndex                = 21
+HudRule.Parent                = HudBox
 
 local HudTimerLbl = Instance.new("TextLabel")
-HudTimerLbl.Size = UDim2.fromOffset(88, 16)
-HudTimerLbl.Position = UDim2.fromOffset(10, 38)
+HudTimerLbl.Size               = UDim2.fromOffset(88, 16)
+HudTimerLbl.Position           = UDim2.fromOffset(10, 38)
 HudTimerLbl.BackgroundTransparency = 1
-HudTimerLbl.Text = "Next: Throw"
-HudTimerLbl.TextColor3 = Theme.Muted
-HudTimerLbl.FontFace = fSemi
-HudTimerLbl.TextSize = 11
-HudTimerLbl.TextXAlignment = Enum.TextXAlignment.Left
-HudTimerLbl.ZIndex = 21
-HudTimerLbl.Parent = HudBox
+HudTimerLbl.Text               = "Next: Throw"
+HudTimerLbl.TextColor3         = Theme.Muted
+HudTimerLbl.FontFace           = fSemi
+HudTimerLbl.TextSize           = 11
+HudTimerLbl.TextXAlignment     = Enum.TextXAlignment.Left
+HudTimerLbl.ZIndex             = 21
+HudTimerLbl.Parent             = HudBox
 
 local HudTimerVal = Instance.new("TextLabel")
-HudTimerVal.Size = UDim2.fromOffset(84, 16)
-HudTimerVal.Position = UDim2.new(1, -94, 0, 38)
+HudTimerVal.Size               = UDim2.fromOffset(84, 16)
+HudTimerVal.Position           = UDim2.new(1, -94, 0, 38)
 HudTimerVal.BackgroundTransparency = 1
-HudTimerVal.Text = "20.0s"
-HudTimerVal.TextColor3 = Theme.Text
-HudTimerVal.FontFace = fMono
-HudTimerVal.TextSize = 11
-HudTimerVal.TextXAlignment = Enum.TextXAlignment.Right
-HudTimerVal.ZIndex = 21
-HudTimerVal.Parent = HudBox
+HudTimerVal.Text               = "20.0s"
+HudTimerVal.TextColor3         = Theme.Text
+HudTimerVal.FontFace           = fMono
+HudTimerVal.TextSize           = 11
+HudTimerVal.TextXAlignment     = Enum.TextXAlignment.Right
+HudTimerVal.ZIndex             = 21
+HudTimerVal.Parent             = HudBox
 
 local HudBar = Instance.new("Frame")
-HudBar.Size = UDim2.new(1, -20, 0, 5)
-HudBar.Position = UDim2.fromOffset(10, 58)
+HudBar.Size             = UDim2.new(1, -20, 0, 5)
+HudBar.Position         = UDim2.fromOffset(10, 58)
 HudBar.BackgroundColor3 = Theme.TrackOff
-HudBar.BorderSizePixel = 0
-HudBar.ZIndex = 21
-HudBar.Parent = HudBox
+HudBar.BorderSizePixel  = 0
+HudBar.ZIndex           = 21
+HudBar.Parent           = HudBox
 corner(HudBar, 0, 1)
 
 local HudFill = Instance.new("Frame")
-HudFill.Size = UDim2.fromScale(0, 1)
+HudFill.Size             = UDim2.fromScale(0, 1)
 HudFill.BackgroundColor3 = Theme.Accent
-HudFill.BorderSizePixel = 0
-HudFill.ZIndex = 22
-HudFill.Parent = HudBar
+HudFill.BorderSizePixel  = 0
+HudFill.ZIndex           = 22
+HudFill.Parent           = HudBar
 corner(HudFill, 0, 1)
 
 local HudCdLbl = Instance.new("TextLabel")
-HudCdLbl.Size = UDim2.fromOffset(83, 22)
-HudCdLbl.Position = UDim2.fromOffset(10, 72)
+HudCdLbl.Size             = UDim2.fromOffset(83, 22)
+HudCdLbl.Position         = UDim2.fromOffset(10, 72)
 HudCdLbl.BackgroundColor3 = Theme.Well
 HudCdLbl.BackgroundTransparency = 0.2
-HudCdLbl.Text = "CD: Ready"
-HudCdLbl.TextColor3 = Theme.AccentBright
-HudCdLbl.FontFace = fMono
-HudCdLbl.TextSize = 10
-HudCdLbl.ZIndex = 21
-HudCdLbl.Parent = HudBox
+HudCdLbl.Text             = "CD: Ready"
+HudCdLbl.TextColor3       = Theme.AccentBright
+HudCdLbl.FontFace         = fMono
+HudCdLbl.TextSize         = 10
+HudCdLbl.ZIndex           = 21
+HudCdLbl.Parent           = HudBox
 corner(HudCdLbl, 6, 0)
 addSurface(HudCdLbl, 0.12)
 
 local HudStatLbl = Instance.new("TextLabel")
-HudStatLbl.Size = UDim2.fromOffset(83, 22)
-HudStatLbl.Position = UDim2.fromOffset(99, 72)
+HudStatLbl.Size             = UDim2.fromOffset(83, 22)
+HudStatLbl.Position         = UDim2.fromOffset(99, 72)
 HudStatLbl.BackgroundColor3 = Theme.Well
 HudStatLbl.BackgroundTransparency = 0.2
-HudStatLbl.Text = "Cycles: 0"
-HudStatLbl.TextColor3 = Theme.Muted
-HudStatLbl.FontFace = fMono
-HudStatLbl.TextSize = 10
-HudStatLbl.ZIndex = 21
-HudStatLbl.Parent = HudBox
+HudStatLbl.Text             = "Cycles: 0"
+HudStatLbl.TextColor3       = Theme.Muted
+HudStatLbl.FontFace         = fMono
+HudStatLbl.TextSize         = 10
+HudStatLbl.ZIndex           = 21
+HudStatLbl.Parent           = HudBox
 corner(HudStatLbl, 6, 0)
 addSurface(HudStatLbl, 0.12)
 
 local HudTotalLbl = Instance.new("TextLabel")
-HudTotalLbl.Size = UDim2.new(1, -20, 0, 21)
-HudTotalLbl.Position = UDim2.fromOffset(10, 99)
+HudTotalLbl.Size             = UDim2.new(1, -20, 0, 21)
+HudTotalLbl.Position         = UDim2.fromOffset(10, 99)
 HudTotalLbl.BackgroundColor3 = Theme.Well
 HudTotalLbl.BackgroundTransparency = 0.2
-HudTotalLbl.Text = "Total Catches: 0"
-HudTotalLbl.TextColor3 = Theme.Muted
-HudTotalLbl.FontFace = fMono
-HudTotalLbl.TextSize = 10
-HudTotalLbl.ZIndex = 21
-HudTotalLbl.Parent = HudBox
+HudTotalLbl.Text             = "Total Catches: 0"
+HudTotalLbl.TextColor3       = Theme.Muted
+HudTotalLbl.FontFace         = fMono
+HudTotalLbl.TextSize         = 10
+HudTotalLbl.ZIndex           = 21
+HudTotalLbl.Parent           = HudBox
 corner(HudTotalLbl, 6, 0)
 addSurface(HudTotalLbl, 0.12)
 
@@ -775,32 +1089,31 @@ local function anyRunning()
 end
 
 local function updateStatus()
-	local on = anyRunning()
+	local on  = anyRunning()
 	local txt = on and "Active" or "Idle"
 	local col = on and Theme.AccentBright or Theme.Dim
-
-	SideStatusLbl.Text = txt
+	SideStatusLbl.Text      = txt
 	SideStatusLbl.TextColor3 = on and Theme.AccentBright or Theme.Muted
 	SideStatusDot.BackgroundColor3 = col
-	StatusBadge.Text = txt
-	StatusBadge.TextColor3 = on and Theme.AccentBright or Theme.Muted
+	StatusBadge.Text        = txt
+	StatusBadge.TextColor3  = on and Theme.AccentBright or Theme.Muted
 	StatusBadge.BackgroundColor3 = on and Theme.AccentSoft or Theme.Row
 	HudBox.Visible = State.CooldownHud and (State.AutoCycle or State.AutoThrow or State.AutoTrain)
 end
 
 local function updateGlow()
 	local on = State.BorderGlow
-	WinGrad.Enabled = on
-	HudGrad.Enabled = on
-	WinStroke.Color = on and Color3.new(1, 1, 1) or Theme.Border
-	HudStroke.Color = on and Color3.new(1, 1, 1) or Theme.Border
+	WinGrad.Enabled  = on
+	HudGrad.Enabled  = on
+	WinStroke.Color  = on and Color3.new(1, 1, 1) or Theme.Border
+	HudStroke.Color  = on and Color3.new(1, 1, 1) or Theme.Border
 end
 
 local isOpen, animLock = true, false
 local function toggleWin(open)
 	if animLock and isOpen == open then return end
-	isOpen = open
-	animLock = true
+	isOpen    = open
+	animLock  = true
 	if isOpen then
 		Window.Visible = true
 		WinScale.Scale = getScale() * 0.92
@@ -819,7 +1132,7 @@ MinBtn.MouseButton1Click:Connect(function()
 	toggleWin(false)
 end)
 
-local tabs = {}
+local tabs   = {}
 local curTab = ""
 
 local function selectTab(id)
@@ -832,10 +1145,10 @@ local function selectTab(id)
 			PageTitle.Text = tab.title
 			PageIcon.Image = tab.icon
 			tw(ActiveHighlight, 0.2, { Position = UDim2.fromOffset(0, (tab.order - 1) * 43) })
-			tw(tab.label, 0.14, { TextColor3 = Theme.Text })
+			tw(tab.label,   0.14, { TextColor3 = Theme.Text })
 			tw(tab.iconImg, 0.14, { ImageTransparency = 0 })
 		else
-			tw(tab.label, 0.14, { TextColor3 = Theme.Muted })
+			tw(tab.label,   0.14, { TextColor3 = Theme.Muted })
 			tw(tab.iconImg, 0.14, { ImageTransparency = 0.4 })
 		end
 	end
@@ -845,58 +1158,58 @@ local function makeTab(id, title, icon)
 	local idx = #tabs + 1
 
 	local btn = Instance.new("TextButton")
-	btn.Name = "Tab_" .. id
-	btn.Size = UDim2.new(1, 0, 0, 38)
+	btn.Name             = "Tab_" .. id
+	btn.Size             = UDim2.new(1, 0, 0, 38)
 	btn.BackgroundTransparency = 1
-	btn.Text = ""
-	btn.AutoButtonColor = false
-	btn.LayoutOrder = idx
-	btn.ZIndex = 14
-	btn.Parent = NavButtonsFrame
+	btn.Text             = ""
+	btn.AutoButtonColor  = false
+	btn.LayoutOrder      = idx
+	btn.ZIndex           = 14
+	btn.Parent           = NavButtonsFrame
 
 	local img = Instance.new("ImageLabel")
-	img.Size = UDim2.fromOffset(17, 17)
-	img.Position = UDim2.new(0, 13, 0.5, -8)
+	img.Size             = UDim2.fromOffset(17, 17)
+	img.Position         = UDim2.new(0, 13, 0.5, -8)
 	img.BackgroundTransparency = 1
-	img.Image = icon
+	img.Image            = icon
 	img.ImageTransparency = 0.4
-	img.ScaleType = Enum.ScaleType.Fit
-	img.ZIndex = 15
-	img.Parent = btn
+	img.ScaleType        = Enum.ScaleType.Fit
+	img.ZIndex           = 15
+	img.Parent           = btn
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -40, 1, 0)
-	lbl.Position = UDim2.fromOffset(36, 0)
+	lbl.Size             = UDim2.new(1, -40, 1, 0)
+	lbl.Position         = UDim2.fromOffset(36, 0)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = title
-	lbl.TextColor3 = Theme.Muted
-	lbl.FontFace = fSemi
-	lbl.TextSize = 14
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 15
-	lbl.Parent = btn
+	lbl.Text             = title
+	lbl.TextColor3       = Theme.Muted
+	lbl.FontFace         = fSemi
+	lbl.TextSize         = 14
+	lbl.TextXAlignment   = Enum.TextXAlignment.Left
+	lbl.ZIndex           = 15
+	lbl.Parent           = btn
 
 	local page = Instance.new("ScrollingFrame")
-	page.Name = "Page_" .. id
-	page.Size = UDim2.fromScale(1, 1)
+	page.Name            = "Page_" .. id
+	page.Size            = UDim2.fromScale(1, 1)
 	page.BackgroundTransparency = 1
 	page.BorderSizePixel = 0
 	page.ScrollBarThickness = 4
 	page.ScrollBarImageColor3 = Theme.Border
 	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	page.CanvasSize = UDim2.fromOffset(0, 0)
+	page.CanvasSize      = UDim2.fromOffset(0, 0)
 	page.ScrollingDirection = Enum.ScrollingDirection.Y
 	page.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
-	page.Visible = false
-	page.ZIndex = 12
-	page.Parent = PagesHost
+	page.Visible         = false
+	page.ZIndex          = 12
+	page.Parent          = PagesHost
 
 	local lay = Instance.new("UIListLayout", page)
-	lay.Padding = UDim.new(0, 6)
+	lay.Padding   = UDim.new(0, 6)
 	lay.SortOrder = Enum.SortOrder.LayoutOrder
 
 	local pad = Instance.new("UIPadding", page)
-	pad.PaddingRight = UDim.new(0, 6)
+	pad.PaddingRight  = UDim.new(0, 6)
 	pad.PaddingBottom = UDim.new(0, 6)
 
 	btn.MouseEnter:Connect(function()
@@ -921,60 +1234,60 @@ end
 
 local function addToggle(parent, order, text, key, cb)
 	local row = Instance.new("TextButton")
-	row.Name = "Toggle_" .. key
-	row.Size = UDim2.new(1, 0, 0, 44)
+	row.Name             = "Toggle_" .. key
+	row.Size             = UDim2.new(1, 0, 0, 44)
 	row.BackgroundColor3 = Theme.Row
-	row.Text = ""
-	row.AutoButtonColor = false
-	row.LayoutOrder = order
-	row.ZIndex = 13
-	row.Parent = parent
+	row.Text             = ""
+	row.AutoButtonColor  = false
+	row.LayoutOrder      = order
+	row.ZIndex           = 13
+	row.Parent           = parent
 	corner(row, 9, 0)
 	stroke(row, Theme.Border, 1, 0.5)
 	addSurface(row, 0.08)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -72, 1, 0)
-	lbl.Position = UDim2.fromOffset(14, 0)
+	lbl.Size             = UDim2.new(1, -72, 1, 0)
+	lbl.Position         = UDim2.fromOffset(14, 0)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = text
-	lbl.TextColor3 = Theme.Text
-	lbl.FontFace = fSemi
-	lbl.TextSize = 14
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 14
-	lbl.Parent = row
+	lbl.Text             = text
+	lbl.TextColor3       = Theme.Text
+	lbl.FontFace         = fSemi
+	lbl.TextSize         = 14
+	lbl.TextXAlignment   = Enum.TextXAlignment.Left
+	lbl.ZIndex           = 14
+	lbl.Parent           = row
 
 	local trk = Instance.new("Frame")
-	trk.Size = UDim2.fromOffset(42, 22)
-	trk.Position = UDim2.new(1, -54, 0.5, -11)
+	trk.Size             = UDim2.fromOffset(42, 22)
+	trk.Position         = UDim2.new(1, -54, 0.5, -11)
 	trk.BackgroundColor3 = Theme.TrackOff
-	trk.BorderSizePixel = 0
-	trk.ZIndex = 14
-	trk.Parent = row
+	trk.BorderSizePixel  = 0
+	trk.ZIndex           = 14
+	trk.Parent           = row
 	corner(trk, 0, 1)
 	local trkStroke = stroke(trk, Theme.Border, 1, 0.2)
 
 	local knob = Instance.new("Frame")
-	knob.Size = UDim2.fromOffset(16, 16)
-	knob.Position = UDim2.fromOffset(3, 3)
+	knob.Size             = UDim2.fromOffset(16, 16)
+	knob.Position         = UDim2.fromOffset(3, 3)
 	knob.BackgroundColor3 = Theme.KnobOff
-	knob.BorderSizePixel = 0
-	knob.ZIndex = 15
-	knob.Parent = trk
+	knob.BorderSizePixel  = 0
+	knob.ZIndex           = 15
+	knob.Parent           = trk
 	corner(knob, 0, 1)
 
 	local function draw(v, snap)
 		if snap then
-			trk.BackgroundColor3 = v and Theme.Accent or Theme.TrackOff
-			trkStroke.Color = v and Theme.AccentBright or Theme.Border
-			knob.Position = v and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
+			trk.BackgroundColor3  = v and Theme.Accent or Theme.TrackOff
+			trkStroke.Color       = v and Theme.AccentBright or Theme.Border
+			knob.Position         = v and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
 			knob.BackgroundColor3 = v and Theme.KnobOn or Theme.KnobOff
 		else
-			tw(trk, 0.16, { BackgroundColor3 = v and Theme.Accent or Theme.TrackOff })
-			tw(trkStroke, 0.16, { Color = v and Theme.AccentBright or Theme.Border })
-			tw(knob, 0.16, {
-				Position = v and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3),
+			tw(trk,      0.16, { BackgroundColor3 = v and Theme.Accent or Theme.TrackOff })
+			tw(trkStroke,0.16, { Color = v and Theme.AccentBright or Theme.Border })
+			tw(knob,     0.16, {
+				Position         = v and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3),
 				BackgroundColor3 = v and Theme.KnobOn or Theme.KnobOff,
 			}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		end
@@ -995,83 +1308,83 @@ end
 
 local function addSlider(parent, order, text, key, minV, maxV, step, suffix, fmt, cb)
 	local row = Instance.new("Frame")
-	row.Name = "Slider_" .. key
-	row.Size = UDim2.new(1, 0, 0, 56)
+	row.Name             = "Slider_" .. key
+	row.Size             = UDim2.new(1, 0, 0, 56)
 	row.BackgroundColor3 = Theme.Row
-	row.BorderSizePixel = 0
-	row.LayoutOrder = order
-	row.ZIndex = 13
-	row.Parent = parent
+	row.BorderSizePixel  = 0
+	row.LayoutOrder      = order
+	row.ZIndex           = 13
+	row.Parent           = parent
 	corner(row, 9, 0)
 	stroke(row, Theme.Border, 1, 0.5)
 	addSurface(row, 0.08)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -92, 0, 18)
-	lbl.Position = UDim2.fromOffset(14, 8)
+	lbl.Size             = UDim2.new(1, -92, 0, 18)
+	lbl.Position         = UDim2.fromOffset(14, 8)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = text
-	lbl.TextColor3 = Theme.Text
-	lbl.FontFace = fSemi
-	lbl.TextSize = 13
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 14
-	lbl.Parent = row
+	lbl.Text             = text
+	lbl.TextColor3       = Theme.Text
+	lbl.FontFace         = fSemi
+	lbl.TextSize         = 13
+	lbl.TextXAlignment   = Enum.TextXAlignment.Left
+	lbl.ZIndex           = 14
+	lbl.Parent           = row
 
 	local valLbl = Instance.new("TextLabel")
-	valLbl.Size = UDim2.fromOffset(64, 20)
-	valLbl.Position = UDim2.new(1, -78, 0, 7)
+	valLbl.Size             = UDim2.fromOffset(64, 20)
+	valLbl.Position         = UDim2.new(1, -78, 0, 7)
 	valLbl.BackgroundColor3 = Theme.Well
 	valLbl.BackgroundTransparency = 0.2
-	valLbl.TextColor3 = Theme.AccentBright
-	valLbl.FontFace = fMono
-	valLbl.TextSize = 11
-	valLbl.ZIndex = 14
-	valLbl.Parent = row
+	valLbl.TextColor3       = Theme.AccentBright
+	valLbl.FontFace         = fMono
+	valLbl.TextSize         = 11
+	valLbl.ZIndex           = 14
+	valLbl.Parent           = row
 	corner(valLbl, 5, 0)
 
 	local hit = Instance.new("TextButton")
-	hit.Size = UDim2.new(1, -24, 0, 26)
-	hit.Position = UDim2.fromOffset(12, 28)
+	hit.Size             = UDim2.new(1, -24, 0, 26)
+	hit.Position         = UDim2.fromOffset(12, 28)
 	hit.BackgroundTransparency = 1
-	hit.Text = ""
-	hit.AutoButtonColor = false
-	hit.ZIndex = 15
-	hit.Parent = row
+	hit.Text             = ""
+	hit.AutoButtonColor  = false
+	hit.ZIndex           = 15
+	hit.Parent           = row
 
 	local bar = Instance.new("Frame")
-	bar.Size = UDim2.new(1, 0, 0, 6)
-	bar.Position = UDim2.new(0, 0, 0.5, -3)
+	bar.Size             = UDim2.new(1, 0, 0, 6)
+	bar.Position         = UDim2.new(0, 0, 0.5, -3)
 	bar.BackgroundColor3 = Theme.TrackOff
-	bar.BorderSizePixel = 0
-	bar.ZIndex = 14
-	bar.Parent = hit
+	bar.BorderSizePixel  = 0
+	bar.ZIndex           = 14
+	bar.Parent           = hit
 	corner(bar, 0, 1)
 
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0.5, 1)
+	fill.Size             = UDim2.fromScale(0.5, 1)
 	fill.BackgroundColor3 = Theme.Accent
-	fill.BorderSizePixel = 0
-	fill.ZIndex = 15
-	fill.Parent = bar
+	fill.BorderSizePixel  = 0
+	fill.ZIndex           = 15
+	fill.Parent           = bar
 	corner(fill, 0, 1)
 
 	local thumb = Instance.new("Frame")
-	thumb.Size = UDim2.fromOffset(14, 14)
-	thumb.Position = UDim2.new(0.5, -7, 0.5, -7)
+	thumb.Size             = UDim2.fromOffset(14, 14)
+	thumb.Position         = UDim2.new(0.5, -7, 0.5, -7)
 	thumb.BackgroundColor3 = Theme.KnobOn
-	thumb.BorderSizePixel = 0
-	thumb.ZIndex = 16
-	thumb.Parent = bar
+	thumb.BorderSizePixel  = 0
+	thumb.ZIndex           = 16
+	thumb.Parent           = bar
 	corner(thumb, 0, 1)
 
 	local function setVal(v)
 		v = math.round(math.clamp(math.round(v / step) * step, minV, maxV) * 1000) / 1000
 		State[key] = v
 		local a = (v - minV) / math.max(0.0001, maxV - minV)
-		fill.Size = UDim2.fromScale(a, 1)
+		fill.Size      = UDim2.fromScale(a, 1)
 		thumb.Position = UDim2.new(a, -7, 0.5, -7)
-		valLbl.Text = (fmt and string.format(fmt, v) or tostring(v)) .. suffix
+		valLbl.Text    = (fmt and string.format(fmt, v) or tostring(v)) .. suffix
 		if cb then cb(v) end
 	end
 
@@ -1097,62 +1410,60 @@ local function addSlider(parent, order, text, key, minV, maxV, step, suffix, fmt
 		end
 	end))
 	track(uis.InputEnded:Connect(function(inp)
-		if dragInp and inp == dragInp then
-			dragInp = nil
-		end
+		if dragInp and inp == dragInp then dragInp = nil end
 	end))
 end
 
 local function addSegmented(parent, order, text, key, opts, cb)
 	local row = Instance.new("Frame")
-	row.Name = "Seg_" .. key
-	row.Size = UDim2.new(1, 0, 0, 58)
+	row.Name             = "Seg_" .. key
+	row.Size             = UDim2.new(1, 0, 0, 58)
 	row.BackgroundColor3 = Theme.Row
-	row.BorderSizePixel = 0
-	row.LayoutOrder = order
-	row.ZIndex = 13
-	row.Parent = parent
+	row.BorderSizePixel  = 0
+	row.LayoutOrder      = order
+	row.ZIndex           = 13
+	row.Parent           = parent
 	corner(row, 9, 0)
 	stroke(row, Theme.Border, 1, 0.5)
 	addSurface(row, 0.08)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -28, 0, 16)
-	lbl.Position = UDim2.fromOffset(14, 6)
+	lbl.Size             = UDim2.new(1, -28, 0, 16)
+	lbl.Position         = UDim2.fromOffset(14, 6)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = text
-	lbl.TextColor3 = Theme.Muted
-	lbl.FontFace = fSemi
-	lbl.TextSize = 12
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 14
-	lbl.Parent = row
+	lbl.Text             = text
+	lbl.TextColor3       = Theme.Muted
+	lbl.FontFace         = fSemi
+	lbl.TextSize         = 12
+	lbl.TextXAlignment   = Enum.TextXAlignment.Left
+	lbl.ZIndex           = 14
+	lbl.Parent           = row
 
 	local trk = Instance.new("Frame")
-	trk.Size = UDim2.new(1, -28, 0, 28)
-	trk.Position = UDim2.fromOffset(14, 24)
+	trk.Size             = UDim2.new(1, -28, 0, 28)
+	trk.Position         = UDim2.fromOffset(14, 24)
 	trk.BackgroundColor3 = Theme.Well
 	trk.BackgroundTransparency = 0.2
-	trk.BorderSizePixel = 0
-	trk.ZIndex = 14
-	trk.Parent = row
+	trk.BorderSizePixel  = 0
+	trk.ZIndex           = 14
+	trk.Parent           = row
 	corner(trk, 7, 0)
 
-	local n = #opts
+	local n    = #opts
 	local pill = Instance.new("Frame")
-	pill.Size = UDim2.new(1 / n, -4, 1, -4)
-	pill.Position = UDim2.fromOffset(2, 2)
+	pill.Size             = UDim2.new(1 / n, -4, 1, -4)
+	pill.Position         = UDim2.fromOffset(2, 2)
 	pill.BackgroundColor3 = Theme.AccentSoft
-	pill.BorderSizePixel = 0
-	pill.ZIndex = 15
-	pill.Parent = trk
+	pill.BorderSizePixel  = 0
+	pill.ZIndex           = 15
+	pill.Parent           = trk
 	corner(pill, 5, 0)
 	stroke(pill, Theme.Accent, 1, 0.5)
 
 	local btns = {}
 	local function pick(idx, snap)
 		State[key] = opts[idx]
-		local pos = UDim2.new((idx - 1) / n, 2, 0, 2)
+		local pos  = UDim2.new((idx - 1) / n, 2, 0, 2)
 		if snap then pill.Position = pos else tw(pill, 0.16, { Position = pos }) end
 		for i, b in ipairs(btns) do
 			b.TextColor3 = (i == idx) and Theme.Text or Theme.Dim
@@ -1163,16 +1474,16 @@ local function addSegmented(parent, order, text, key, opts, cb)
 	for i, opt in ipairs(opts) do
 		if opt == State[key] then startIdx = i end
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(1 / n, 0, 1, 0)
-		b.Position = UDim2.fromScale((i - 1) / n, 0)
+		b.Size             = UDim2.new(1 / n, 0, 1, 0)
+		b.Position         = UDim2.fromScale((i - 1) / n, 0)
 		b.BackgroundTransparency = 1
-		b.Text = opt
-		b.TextColor3 = Theme.Dim
-		b.FontFace = fSemi
-		b.TextSize = 12
-		b.AutoButtonColor = false
-		b.ZIndex = 16
-		b.Parent = trk
+		b.Text             = opt
+		b.TextColor3       = Theme.Dim
+		b.FontFace         = fSemi
+		b.TextSize         = 12
+		b.AutoButtonColor  = false
+		b.ZIndex           = 16
+		b.Parent           = trk
 		table.insert(btns, b)
 		b.MouseButton1Click:Connect(function()
 			pick(i, false)
@@ -1184,74 +1495,74 @@ end
 
 local function addCycleRow(parent, order, text, key, opts, cb)
 	local row = Instance.new("Frame")
-	row.Name = "Cycle_" .. key
-	row.Size = UDim2.new(1, 0, 0, 44)
+	row.Name             = "Cycle_" .. key
+	row.Size             = UDim2.new(1, 0, 0, 44)
 	row.BackgroundColor3 = Theme.Row
-	row.BorderSizePixel = 0
-	row.LayoutOrder = order
-	row.ZIndex = 13
-	row.Parent = parent
+	row.BorderSizePixel  = 0
+	row.LayoutOrder      = order
+	row.ZIndex           = 13
+	row.Parent           = parent
 	corner(row, 9, 0)
 	stroke(row, Theme.Border, 1, 0.5)
 	addSurface(row, 0.08)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -184, 1, 0)
-	lbl.Position = UDim2.fromOffset(14, 0)
+	lbl.Size             = UDim2.new(1, -184, 1, 0)
+	lbl.Position         = UDim2.fromOffset(14, 0)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = text
-	lbl.TextColor3 = Theme.Text
-	lbl.FontFace = fSemi
-	lbl.TextSize = 14
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
-	lbl.ZIndex = 14
-	lbl.Parent = row
+	lbl.Text             = text
+	lbl.TextColor3       = Theme.Text
+	lbl.FontFace         = fSemi
+	lbl.TextSize         = 14
+	lbl.TextXAlignment   = Enum.TextXAlignment.Left
+	lbl.ZIndex           = 14
+	lbl.Parent           = row
 
 	local box = Instance.new("Frame")
-	box.Size = UDim2.fromOffset(160, 28)
-	box.Position = UDim2.new(1, -172, 0.5, -14)
+	box.Size             = UDim2.fromOffset(160, 28)
+	box.Position         = UDim2.new(1, -172, 0.5, -14)
 	box.BackgroundColor3 = Theme.Well
 	box.BackgroundTransparency = 0.2
-	box.BorderSizePixel = 0
-	box.ZIndex = 14
-	box.Parent = row
+	box.BorderSizePixel  = 0
+	box.ZIndex           = 14
+	box.Parent           = row
 	corner(box, 7, 0)
 	stroke(box, Theme.Border, 1, 0.35)
 
 	local prevB = Instance.new("TextButton")
-	prevB.Size = UDim2.fromOffset(26, 28)
+	prevB.Size             = UDim2.fromOffset(26, 28)
 	prevB.BackgroundTransparency = 1
-	prevB.Text = "<"
-	prevB.TextColor3 = Theme.Muted
-	prevB.FontFace = fBold
-	prevB.TextSize = 13
-	prevB.AutoButtonColor = false
-	prevB.ZIndex = 15
-	prevB.Parent = box
+	prevB.Text             = "<"
+	prevB.TextColor3       = Theme.Muted
+	prevB.FontFace         = fBold
+	prevB.TextSize         = 13
+	prevB.AutoButtonColor  = false
+	prevB.ZIndex           = 15
+	prevB.Parent           = box
 
 	local nextB = Instance.new("TextButton")
-	nextB.Size = UDim2.fromOffset(26, 28)
-	nextB.Position = UDim2.new(1, -26, 0, 0)
+	nextB.Size             = UDim2.fromOffset(26, 28)
+	nextB.Position         = UDim2.new(1, -26, 0, 0)
 	nextB.BackgroundTransparency = 1
-	nextB.Text = ">"
-	nextB.TextColor3 = Theme.Muted
-	nextB.FontFace = fBold
-	nextB.TextSize = 13
-	nextB.AutoButtonColor = false
-	nextB.ZIndex = 15
-	nextB.Parent = box
+	nextB.Text             = ">"
+	nextB.TextColor3       = Theme.Muted
+	nextB.FontFace         = fBold
+	nextB.TextSize         = 13
+	nextB.AutoButtonColor  = false
+	nextB.ZIndex           = 15
+	nextB.Parent           = box
 
 	local valB = Instance.new("TextButton")
-	valB.Size = UDim2.new(1, -52, 1, 0)
-	valB.Position = UDim2.fromOffset(26, 0)
+	valB.Size             = UDim2.new(1, -52, 1, 0)
+	valB.Position         = UDim2.fromOffset(26, 0)
 	valB.BackgroundTransparency = 1
-	valB.Text = tostring(State[key] or opts[1])
-	valB.TextColor3 = Theme.AccentBright
-	valB.FontFace = fSemi
-	valB.TextSize = 12
-	valB.AutoButtonColor = false
-	valB.ZIndex = 15
-	valB.Parent = box
+	valB.Text             = tostring(State[key] or opts[1])
+	valB.TextColor3       = Theme.AccentBright
+	valB.FontFace         = fSemi
+	valB.TextSize         = 12
+	valB.AutoButtonColor  = false
+	valB.ZIndex           = 15
+	valB.Parent           = box
 
 	local cur = 1
 	for i, o in ipairs(opts) do
@@ -1261,8 +1572,8 @@ local function addCycleRow(parent, order, text, key, opts, cb)
 	local function setIdx(idx, fire)
 		cur = ((idx - 1) % #opts) + 1
 		local opt = opts[cur]
-		State[key] = opt
-		valB.Text = opt
+		State[key]    = opt
+		valB.Text     = opt
 		valB.TextColor3 = (opt == "Sell All") and Theme.Amber or Theme.AccentBright
 		if fire and cb then cb(opt) end
 	end
@@ -1270,9 +1581,8 @@ local function addCycleRow(parent, order, text, key, opts, cb)
 	setIdx(cur, false)
 	prevB.MouseButton1Click:Connect(function() setIdx(cur - 1, true) end)
 	nextB.MouseButton1Click:Connect(function() setIdx(cur + 1, true) end)
-	valB.MouseButton1Click:Connect(function() setIdx(cur + 1, true) end)
+	valB.MouseButton1Click:Connect(function()  setIdx(cur + 1, true) end)
 end
-
 
 local function req(m)
 	if not m or not m:IsA("ModuleScript") then return nil end
@@ -1280,32 +1590,32 @@ local function req(m)
 	return ok and res or nil
 end
 
-local shared = rs:FindFirstChild("Shared")
-local cfgDir = rs:FindFirstChild("Config")
+local shared   = rs:FindFirstChild("Shared")
+local cfgDir   = rs:FindFirstChild("Config")
 
-local Remotes = req(shared and shared:FindFirstChild("Remotes"))
-local ThrowMeterMath = req(shared and shared:FindFirstChild("ThrowMeterMath"))
-local BalanceCurve = req(shared and shared:FindFirstChild("BalanceCurve"))
-local LevelConfig = req(cfgDir and cfgDir:FindFirstChild("LevelConfig"))
-local AreasConfig = req(cfgDir and cfgDir:FindFirstChild("AreasConfig"))
-local GameConfig = req(cfgDir and cfgDir:FindFirstChild("GameConfig"))
-local IconImages = req(cfgDir and cfgDir:FindFirstChild("IconImages"))
-local AnimalEconomy = req(cfgDir and cfgDir:FindFirstChild("AnimalEconomy"))
-local RarityConfig = req(cfgDir and cfgDir:FindFirstChild("RarityConfig"))
-local FoodsConfig = req(cfgDir and cfgDir:FindFirstChild("FoodsConfig"))
-local StandsConfig = req(cfgDir and cfgDir:FindFirstChild("StandsConfig"))
-local FenceConfig = req(cfgDir and cfgDir:FindFirstChild("FenceConfig"))
-local IndexRewardsConfig = req(cfgDir and cfgDir:FindFirstChild("IndexRewardsConfig"))
-local ThanksgivingConfig = req(cfgDir and cfgDir:FindFirstChild("ThanksgivingConfig"))
-local SandwichStackConfig = req(cfgDir and cfgDir:FindFirstChild("SandwichStackConfig"))
+local Remotes           = req(shared  and shared:FindFirstChild("Remotes"))
+local ThrowMeterMath    = req(shared  and shared:FindFirstChild("ThrowMeterMath"))
+local BalanceCurve      = req(shared  and shared:FindFirstChild("BalanceCurve"))
+local LevelConfig       = req(cfgDir  and cfgDir:FindFirstChild("LevelConfig"))
+local AreasConfig       = req(cfgDir  and cfgDir:FindFirstChild("AreasConfig"))
+local GameConfig        = req(cfgDir  and cfgDir:FindFirstChild("GameConfig"))
+local IconImages        = req(cfgDir  and cfgDir:FindFirstChild("IconImages"))
+local AnimalEconomy     = req(cfgDir  and cfgDir:FindFirstChild("AnimalEconomy"))
+local RarityConfig      = req(cfgDir  and cfgDir:FindFirstChild("RarityConfig"))
+local FoodsConfig       = req(cfgDir  and cfgDir:FindFirstChild("FoodsConfig"))
+local StandsConfig      = req(cfgDir  and cfgDir:FindFirstChild("StandsConfig"))
+local FenceConfig       = req(cfgDir  and cfgDir:FindFirstChild("FenceConfig"))
+local IndexRewardsConfig= req(cfgDir  and cfgDir:FindFirstChild("IndexRewardsConfig"))
+local ThanksgivingConfig= req(cfgDir  and cfgDir:FindFirstChild("ThanksgivingConfig"))
+local SandwichStackConfig=req(cfgDir  and cfgDir:FindFirstChild("SandwichStackConfig"))
 
-local DataCtrl = req(controllers:FindFirstChild("DataController"))
-local ClientState = req(controllers:FindFirstChild("ClientState"))
+local DataCtrl  = req(controllers:FindFirstChild("DataController"))
+local ClientState= req(controllers:FindFirstChild("ClientState"))
 local ThrowCtrl = req(controllers:FindFirstChild("ThrowController"))
-local ThrowMeter = req(controllers:FindFirstChild("ThrowMeter"))
+local ThrowMeter= req(controllers:FindFirstChild("ThrowMeter"))
 local TrainCtrl = req(controllers:FindFirstChild("TrainingController"))
 local IndexCtrl = req(controllers:FindFirstChild("IndexRewardsController"))
-local AfkCtrl = req(controllers:FindFirstChild("AFKRejoin"))
+local AfkCtrl   = req(controllers:FindFirstChild("AFKRejoin"))
 local origAfkIdle = (GameConfig and GameConfig.AFKRejoin and GameConfig.AFKRejoin.IdleSeconds) or 1080
 
 local halfPeriod = (ThrowMeterMath and type(ThrowMeterMath.HalfPeriod) == "function") and ThrowMeterMath.HalfPeriod() or 1.0858
@@ -1320,14 +1630,12 @@ local lastPow, powSeq = nil, 0
 
 local function getPowerVal()
 	if not (DataCtrl and LevelConfig) then return 0 end
-	local lvl = DataCtrl:Get("Level") or 1
+	local lvl  = DataCtrl:Get("Level") or 1
 	local maxP = LevelConfig.ThrowPowerForLevel(lvl)
 	local minP = math.min(LevelConfig.MinThrowPower, maxP)
-
 	if State.Target == "Nearest" then return minP end
 	if State.Target == "Rarest" or State.ThrowPower >= 100 then return 0 end
-
-	local a = math.clamp(State.ThrowPower / 100, 0, 1)
+	local a   = math.clamp(State.ThrowPower / 100, 0, 1)
 	local val = math.floor(minP + a * (maxP - minP) + 0.5)
 	return (val >= maxP) and 0 or val
 end
@@ -1336,14 +1644,12 @@ local function pushPower(now)
 	if not Remotes then return end
 	local want = getPowerVal()
 	if want == lastPow then return end
-
 	if now then
 		lastPow = want
 		local ok, res = pcall(Remotes.Invoke, "Player_SetThrowPower", want)
 		if not (ok and type(res) == "table" and res.Ok) then lastPow = nil end
 		return
 	end
-
 	powSeq += 1
 	local seq = powSeq
 	task.delay(0.12, function()
@@ -1359,15 +1665,15 @@ end
 local function getLineCF(inside)
 	local sa = workspace:FindFirstChild("StarterArea")
 	local cl = sa and sa:FindFirstChild("CrossLine")
-	local z = cl and cl.Position.Z or (sa and (sa.Position.Z + sa.Size.Z * 0.5) or -40)
-	local y = sa and (sa.Position.Y + sa.Size.Y * 0.5 + 3.2) or 5.5
-	local x = sa and sa.Position.X or 0
+	local z  = cl and cl.Position.Z or (sa and (sa.Position.Z + sa.Size.Z * 0.5) or -40)
+	local y  = sa and (sa.Position.Y + sa.Size.Y * 0.5 + 3.2) or 5.5
+	local x  = sa and sa.Position.X or 0
 	local tz = inside and (z - 2.0) or (z + 1.5)
 	return CFrame.lookAt(Vector3.new(x, y, tz), Vector3.new(x, y, tz - 10))
 end
 
 local function getTrainCF()
-	local idx = lp:GetAttribute("PlotIndex")
+	local idx  = lp:GetAttribute("PlotIndex")
 	local plot = idx and workspace:FindFirstChild("Plots") and workspace.Plots:FindFirstChild(tostring(idx))
 	if not (plot and plot:IsA("BasePart")) then return nil end
 	local off = GameConfig and GameConfig.Plot and GameConfig.Plot.TrainingSpotOffset or Vector3.new(-16, 0.5, -30.5)
@@ -1392,9 +1698,9 @@ local function exactWait(sec, keepFn)
 	return alive and keepFn()
 end
 
-local phase = "Throw"
+local phase       = "Throw"
 local phaseStart, phaseDur = os.clock(), State.TrainTime
-local phaseCatches = 0
+local phaseCatches          = 0
 local cycleCount, throwCount = 0, 0
 local remoteThrowing, remoteTraining = false, false
 
@@ -1433,7 +1739,6 @@ end
 
 local function doThrow(keepFn)
 	if not (Remotes and ThrowCtrl) then task.wait(0.3) return end
-
 	if ClientState and ClientState.Busy then task.wait(0.2) return end
 	if lp:GetAttribute("Training") == true then
 		stopTrain()
@@ -1448,8 +1753,8 @@ local function doThrow(keepFn)
 	end
 
 	local char = lp.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp  = char and char:FindFirstChild("HumanoidRootPart")
+	local hum  = char and char:FindFirstChildOfClass("Humanoid")
 	if not (hrp and hum and hum.Health > 0) then task.wait(0.3) return end
 
 	pushPower(true)
@@ -1545,22 +1850,18 @@ local function doThrow(keepFn)
 	end
 end
 
-
 local PageThrow = makeTab("Throw", "Throw", Icons.Throw)
-addToggle(PageThrow, 1, "Auto Throw", "AutoThrow")
+addToggle(PageThrow, 1, "Auto Throw",    "AutoThrow")
 addToggle(PageThrow, 2, "Instant Throw", "InstantThrow", saveCfg)
-addToggle(PageThrow, 3, "Always Perfect", "AlwaysPerfect", function()
-	syncPerfect()
-	saveCfg()
+addToggle(PageThrow, 3, "Always Perfect","AlwaysPerfect", function()
+	syncPerfect(); saveCfg()
 end)
 addSegmented(PageThrow, 4, "Target", "Target", { "Nearest", "Rarest", "Manual" }, function()
-	pushPower(false)
-	saveCfg()
+	pushPower(false); saveCfg()
 end)
 addSlider(PageThrow, 5, "Throw Delay", "ThrowDelay", 0.0, 2.0, 0.05, "s", "%.2f", saveCfg)
 addSlider(PageThrow, 6, "Throw Power", "ThrowPower", 50, 100, 1, "%", "%d", function()
-	pushPower(false)
-	saveCfg()
+	pushPower(false); saveCfg()
 end)
 
 local PageFarm = makeTab("Farm", "Farm", Icons.Farm)
@@ -1570,11 +1871,11 @@ end)
 addToggle(PageFarm, 2, "Auto Cycle", "AutoCycle", function(on)
 	if on then
 		local stand = DataCtrl and (DataCtrl:Get("Stand") or 0) or 0
-		phase = (stand >= 1) and "Train" or "Throw"
-		phaseStart = os.clock()
-		phaseDur = State.TrainTime
+		phase        = (stand >= 1) and "Train" or "Throw"
+		phaseStart   = os.clock()
+		phaseDur     = State.TrainTime
 		phaseCatches = 0
-		cycleCount = 0
+		cycleCount   = 0
 	else
 		stopTrain()
 	end
@@ -1630,46 +1931,45 @@ local function setAntiAfk(on)
 end
 
 addToggle(PageFarm, 4, "Anti-AFK", "AntiAfk", function(on)
-	setAntiAfk(on)
-	saveCfg()
+	setAntiAfk(on); saveCfg()
 end)
-addSlider(PageFarm, 5, "Train Time", "TrainTime", 5, 120, 5, "s", "%d", saveCfg)
-addSlider(PageFarm, 6, "Throw Catches", "ThrowCatches", 1, 25, 1, "", "%d", saveCfg)
+addSlider(PageFarm, 5, "Train Time",     "TrainTime",    5,  120, 5,  "s",  "%d", saveCfg)
+addSlider(PageFarm, 6, "Throw Catches",  "ThrowCatches", 1,   25, 1,  "",   "%d", saveCfg)
 
 local PagePlot = makeTab("Plot", "Plot", Icons.Plot)
-addToggle(PagePlot, 1, "Auto Equip Best", "AutoEquipBest")
-addToggle(PagePlot, 2, "Auto Sell", "AutoSell")
-addToggle(PagePlot, 3, "Keep Mutated", "KeepMutated", saveCfg)
+addToggle(PagePlot, 1, "Auto Equip Best",    "AutoEquipBest")
+addToggle(PagePlot, 2, "Auto Sell",          "AutoSell")
+addToggle(PagePlot, 3, "Keep Mutated",       "KeepMutated", saveCfg)
 addCycleRow(PagePlot, 4, "Keep Rarity", "KeepRarity", {
-	"Sell All", "Uncommon", "Rare", "Epic", "Legendary", "Mythic",
-	"Secret", "Divine", "Celestial", "Eternal", "Cosmic", "Supreme", "Sovereign",
+	"Sell All","Uncommon","Rare","Epic","Legendary","Mythic",
+	"Secret","Divine","Celestial","Eternal","Cosmic","Supreme","Sovereign",
 }, saveCfg)
-addToggle(PagePlot, 5, "Auto Buy Food", "AutoBuyFood")
+addToggle(PagePlot, 5, "Auto Buy Food",      "AutoBuyFood")
 addToggle(PagePlot, 6, "Auto Upgrade Stand", "AutoUpStand")
 addToggle(PagePlot, 7, "Auto Upgrade Fence", "AutoUpFence")
 
 local PageAreas = makeTab("Areas", "Areas", Icons.Areas)
 
 do
-	local areaList = (AreasConfig and AreasConfig.List) or {}
+	local areaList   = (AreasConfig and AreasConfig.List) or {}
 	local curAreaIdx = 1
 	local curAnimIdx = 1
 	local curAnimals = {}
 
 	local function fmtNum(n)
 		n = tonumber(n) or 0
-		local abs = math.abs(n)
+		local abs   = math.abs(n)
 		local units = {
-			{ 1e69, "Dvg" }, { 1e66, "Uvg" }, { 1e63, "Vg" }, { 1e60, "Nod" },
-			{ 1e57, "Ocd" }, { 1e54, "Spd" }, { 1e51, "Sxd" }, { 1e48, "Qid" },
-			{ 1e45, "Qad" }, { 1e42, "Td" }, { 1e39, "Dd" }, { 1e36, "Ud" },
-			{ 1e33, "Dc" }, { 1e30, "No" }, { 1e27, "Oc" }, { 1e24, "Sp" },
-			{ 1e21, "Sx" }, { 1e18, "Qi" }, { 1e15, "Qd" }, { 1e12, "T" },
-			{ 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" },
+			{1e69,"Dvg"},{1e66,"Uvg"},{1e63,"Vg"},{1e60,"Nod"},
+			{1e57,"Ocd"},{1e54,"Spd"},{1e51,"Sxd"},{1e48,"Qid"},
+			{1e45,"Qad"},{1e42,"Td"},{1e39,"Dd"},{1e36,"Ud"},
+			{1e33,"Dc"},{1e30,"No"},{1e27,"Oc"},{1e24,"Sp"},
+			{1e21,"Sx"},{1e18,"Qi"},{1e15,"Qd"},{1e12,"T"},
+			{1e9,"B"},{1e6,"M"},{1e3,"K"},
 		}
 		for _, u in ipairs(units) do
 			if abs >= u[1] then
-				return string.format("%.2f%s", n / u[1], u[2]):gsub("%.00", "")
+				return string.format("%.2f%s", n / u[1], u[2]):gsub("%.00","")
 			end
 		end
 		return tostring(math.floor(n + 0.5))
@@ -1690,237 +1990,237 @@ do
 	end
 
 	local AreaBar = Instance.new("Frame")
-	AreaBar.Size = UDim2.new(1, 0, 0, 42)
+	AreaBar.Size             = UDim2.new(1, 0, 0, 42)
 	AreaBar.BackgroundColor3 = Theme.Row
-	AreaBar.BorderSizePixel = 0
-	AreaBar.LayoutOrder = 1
-	AreaBar.ZIndex = 13
-	AreaBar.Parent = PageAreas
+	AreaBar.BorderSizePixel  = 0
+	AreaBar.LayoutOrder      = 1
+	AreaBar.ZIndex           = 13
+	AreaBar.Parent           = PageAreas
 	corner(AreaBar, 9, 0)
 	stroke(AreaBar, Theme.Border, 1, 0.5)
 	addSurface(AreaBar, 0.08)
 
 	local PrevArea = Instance.new("TextButton")
-	PrevArea.Size = UDim2.fromOffset(34, 42)
+	PrevArea.Size             = UDim2.fromOffset(34, 42)
 	PrevArea.BackgroundTransparency = 1
-	PrevArea.Text = "<"
-	PrevArea.TextColor3 = Theme.Muted
-	PrevArea.FontFace = fBold
-	PrevArea.TextSize = 15
-	PrevArea.AutoButtonColor = false
-	PrevArea.ZIndex = 14
-	PrevArea.Parent = AreaBar
+	PrevArea.Text             = "<"
+	PrevArea.TextColor3       = Theme.Muted
+	PrevArea.FontFace         = fBold
+	PrevArea.TextSize         = 15
+	PrevArea.AutoButtonColor  = false
+	PrevArea.ZIndex           = 14
+	PrevArea.Parent           = AreaBar
 
 	local NextArea = Instance.new("TextButton")
-	NextArea.Size = UDim2.fromOffset(34, 42)
-	NextArea.Position = UDim2.new(1, -34, 0, 0)
+	NextArea.Size             = UDim2.fromOffset(34, 42)
+	NextArea.Position         = UDim2.new(1, -34, 0, 0)
 	NextArea.BackgroundTransparency = 1
-	NextArea.Text = ">"
-	NextArea.TextColor3 = Theme.Muted
-	NextArea.FontFace = fBold
-	NextArea.TextSize = 15
-	NextArea.AutoButtonColor = false
-	NextArea.ZIndex = 14
-	NextArea.Parent = AreaBar
+	NextArea.Text             = ">"
+	NextArea.TextColor3       = Theme.Muted
+	NextArea.FontFace         = fBold
+	NextArea.TextSize         = 15
+	NextArea.AutoButtonColor  = false
+	NextArea.ZIndex           = 14
+	NextArea.Parent           = AreaBar
 
 	local AreaTitle = Instance.new("TextButton")
-	AreaTitle.Size = UDim2.new(1, -68, 1, 0)
-	AreaTitle.Position = UDim2.fromOffset(34, 0)
+	AreaTitle.Size             = UDim2.new(1, -68, 1, 0)
+	AreaTitle.Position         = UDim2.fromOffset(34, 0)
 	AreaTitle.BackgroundTransparency = 1
-	AreaTitle.Text = "Forest (1/20)"
-	AreaTitle.TextColor3 = Theme.Text
-	AreaTitle.FontFace = fBold
-	AreaTitle.TextSize = 14
-	AreaTitle.AutoButtonColor = false
-	AreaTitle.ZIndex = 14
-	AreaTitle.Parent = AreaBar
+	AreaTitle.Text             = "Forest (1/20)"
+	AreaTitle.TextColor3       = Theme.Text
+	AreaTitle.FontFace         = fBold
+	AreaTitle.TextSize         = 14
+	AreaTitle.AutoButtonColor  = false
+	AreaTitle.ZIndex           = 14
+	AreaTitle.Parent           = AreaBar
 
 	local StatsCard = Instance.new("Frame")
-	StatsCard.Size = UDim2.new(1, 0, 0, 62)
+	StatsCard.Size             = UDim2.new(1, 0, 0, 62)
 	StatsCard.BackgroundColor3 = Theme.Row
-	StatsCard.BorderSizePixel = 0
-	StatsCard.LayoutOrder = 2
-	StatsCard.ZIndex = 13
-	StatsCard.Parent = PageAreas
+	StatsCard.BorderSizePixel  = 0
+	StatsCard.LayoutOrder      = 2
+	StatsCard.ZIndex           = 13
+	StatsCard.Parent           = PageAreas
 	corner(StatsCard, 9, 0)
 	stroke(StatsCard, Theme.Border, 1, 0.5)
 	addSurface(StatsCard, 0.08)
 
 	local AreaPowLbl = Instance.new("TextLabel")
-	AreaPowLbl.Size = UDim2.new(1, -110, 0, 22)
-	AreaPowLbl.Position = UDim2.fromOffset(12, 8)
+	AreaPowLbl.Size             = UDim2.new(1, -110, 0, 22)
+	AreaPowLbl.Position         = UDim2.fromOffset(12, 8)
 	AreaPowLbl.BackgroundTransparency = 1
-	AreaPowLbl.Text = "Power: 18 - 173"
-	AreaPowLbl.TextColor3 = Theme.AccentBright
-	AreaPowLbl.FontFace = fMono
-	AreaPowLbl.TextSize = 13
-	AreaPowLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AreaPowLbl.ZIndex = 14
-	AreaPowLbl.Parent = StatsCard
+	AreaPowLbl.Text             = "Power: 18 - 173"
+	AreaPowLbl.TextColor3       = Theme.AccentBright
+	AreaPowLbl.FontFace         = fMono
+	AreaPowLbl.TextSize         = 13
+	AreaPowLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AreaPowLbl.ZIndex           = 14
+	AreaPowLbl.Parent           = StatsCard
 
 	local AreaMetaLbl = Instance.new("TextLabel")
-	AreaMetaLbl.Size = UDim2.new(1, -24, 0, 18)
-	AreaMetaLbl.Position = UDim2.fromOffset(12, 34)
+	AreaMetaLbl.Size             = UDim2.new(1, -24, 0, 18)
+	AreaMetaLbl.Position         = UDim2.fromOffset(12, 34)
 	AreaMetaLbl.BackgroundTransparency = 1
-	AreaMetaLbl.Text = "Min Level: 1  |  Distance: 5m - 173m"
-	AreaMetaLbl.TextColor3 = Theme.Muted
-	AreaMetaLbl.FontFace = fSemi
-	AreaMetaLbl.TextSize = 11
-	AreaMetaLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AreaMetaLbl.ZIndex = 14
-	AreaMetaLbl.Parent = StatsCard
+	AreaMetaLbl.Text             = "Min Level: 1  |  Distance: 5m - 173m"
+	AreaMetaLbl.TextColor3       = Theme.Muted
+	AreaMetaLbl.FontFace         = fSemi
+	AreaMetaLbl.TextSize         = 11
+	AreaMetaLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AreaMetaLbl.ZIndex           = 14
+	AreaMetaLbl.Parent           = StatsCard
 
 	local ReachBadge = Instance.new("TextLabel")
-	ReachBadge.Size = UDim2.fromOffset(88, 22)
-	ReachBadge.Position = UDim2.new(1, -98, 0, 8)
+	ReachBadge.Size             = UDim2.fromOffset(88, 22)
+	ReachBadge.Position         = UDim2.new(1, -98, 0, 8)
 	ReachBadge.BackgroundColor3 = Theme.AccentSoft
 	ReachBadge.BackgroundTransparency = 0.2
-	ReachBadge.Text = "Unlocked"
-	ReachBadge.TextColor3 = Theme.AccentBright
-	ReachBadge.FontFace = fMono
-	ReachBadge.TextSize = 10
-	ReachBadge.ZIndex = 14
-	ReachBadge.Parent = StatsCard
+	ReachBadge.Text             = "Unlocked"
+	ReachBadge.TextColor3       = Theme.AccentBright
+	ReachBadge.FontFace         = fMono
+	ReachBadge.TextSize         = 10
+	ReachBadge.ZIndex           = 14
+	ReachBadge.Parent           = StatsCard
 	corner(ReachBadge, 6, 0)
 
 	local AnimCard = Instance.new("Frame")
-	AnimCard.Size = UDim2.new(1, 0, 0, 188)
+	AnimCard.Size             = UDim2.new(1, 0, 0, 188)
 	AnimCard.BackgroundColor3 = Theme.Row
-	AnimCard.BorderSizePixel = 0
-	AnimCard.LayoutOrder = 3
-	AnimCard.ZIndex = 13
-	AnimCard.Parent = PageAreas
+	AnimCard.BorderSizePixel  = 0
+	AnimCard.LayoutOrder      = 3
+	AnimCard.ZIndex           = 13
+	AnimCard.Parent           = PageAreas
 	corner(AnimCard, 9, 0)
 	stroke(AnimCard, Theme.Border, 1, 0.5)
 	addSurface(AnimCard, 0.08)
 
 	local Vpf = Instance.new("Frame")
-	Vpf.Name = "AnimalPreviewBox"
-	Vpf.Size = UDim2.fromOffset(162, 162)
-	Vpf.Position = UDim2.fromOffset(12, 13)
+	Vpf.Name             = "AnimalPreviewBox"
+	Vpf.Size             = UDim2.fromOffset(162, 162)
+	Vpf.Position         = UDim2.fromOffset(12, 13)
 	Vpf.BackgroundColor3 = Theme.Well
 	Vpf.BackgroundTransparency = 0.15
-	Vpf.BorderSizePixel = 0
-	Vpf.ZIndex = 14
-	Vpf.Parent = AnimCard
+	Vpf.BorderSizePixel  = 0
+	Vpf.ZIndex           = 14
+	Vpf.Parent           = AnimCard
 	corner(Vpf, 9, 0)
 	local VpfStroke = stroke(Vpf, Theme.Border, 1.2, 0.3)
 
 	local AnimImg = Instance.new("ImageLabel")
-	AnimImg.Name = "AnimalIcon"
-	AnimImg.Size = UDim2.new(1, -12, 1, -12)
-	AnimImg.Position = UDim2.fromOffset(6, 6)
+	AnimImg.Name             = "AnimalIcon"
+	AnimImg.Size             = UDim2.new(1, -12, 1, -12)
+	AnimImg.Position         = UDim2.fromOffset(6, 6)
 	AnimImg.BackgroundTransparency = 1
-	AnimImg.Image = ""
-	AnimImg.ScaleType = Enum.ScaleType.Fit
-	AnimImg.ZIndex = 15
-	AnimImg.Parent = Vpf
+	AnimImg.Image            = ""
+	AnimImg.ScaleType        = Enum.ScaleType.Fit
+	AnimImg.ZIndex           = 15
+	AnimImg.Parent           = Vpf
 
 	local AnimNameLbl = Instance.new("TextLabel")
-	AnimNameLbl.Size = UDim2.new(1, -196, 0, 22)
-	AnimNameLbl.Position = UDim2.fromOffset(186, 14)
+	AnimNameLbl.Size             = UDim2.new(1, -196, 0, 22)
+	AnimNameLbl.Position         = UDim2.fromOffset(186, 14)
 	AnimNameLbl.BackgroundTransparency = 1
-	AnimNameLbl.Text = "Snail"
-	AnimNameLbl.TextColor3 = Theme.Text
-	AnimNameLbl.FontFace = fBold
-	AnimNameLbl.TextSize = 15
-	AnimNameLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AnimNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	AnimNameLbl.ZIndex = 14
-	AnimNameLbl.Parent = AnimCard
+	AnimNameLbl.Text             = "Snail"
+	AnimNameLbl.TextColor3       = Theme.Text
+	AnimNameLbl.FontFace         = fBold
+	AnimNameLbl.TextSize         = 15
+	AnimNameLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AnimNameLbl.TextTruncate     = Enum.TextTruncate.AtEnd
+	AnimNameLbl.ZIndex           = 14
+	AnimNameLbl.Parent           = AnimCard
 
 	local AnimRarLbl = Instance.new("TextLabel")
-	AnimRarLbl.Size = UDim2.new(1, -196, 0, 18)
-	AnimRarLbl.Position = UDim2.fromOffset(186, 37)
+	AnimRarLbl.Size             = UDim2.new(1, -196, 0, 18)
+	AnimRarLbl.Position         = UDim2.fromOffset(186, 37)
 	AnimRarLbl.BackgroundTransparency = 1
-	AnimRarLbl.Text = "Common"
-	AnimRarLbl.TextColor3 = Theme.Muted
-	AnimRarLbl.FontFace = fSemi
-	AnimRarLbl.TextSize = 12
-	AnimRarLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AnimRarLbl.ZIndex = 14
-	AnimRarLbl.Parent = AnimCard
+	AnimRarLbl.Text             = "Common"
+	AnimRarLbl.TextColor3       = Theme.Muted
+	AnimRarLbl.FontFace         = fSemi
+	AnimRarLbl.TextSize         = 12
+	AnimRarLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AnimRarLbl.ZIndex           = 14
+	AnimRarLbl.Parent           = AnimCard
 
 	local AnimPowLbl = Instance.new("TextLabel")
-	AnimPowLbl.Size = UDim2.new(1, -196, 0, 20)
-	AnimPowLbl.Position = UDim2.fromOffset(186, 66)
+	AnimPowLbl.Size             = UDim2.new(1, -196, 0, 20)
+	AnimPowLbl.Position         = UDim2.fromOffset(186, 66)
 	AnimPowLbl.BackgroundTransparency = 1
-	AnimPowLbl.Text = "Power: ~28"
-	AnimPowLbl.TextColor3 = Theme.AccentBright
-	AnimPowLbl.FontFace = fMono
-	AnimPowLbl.TextSize = 12
-	AnimPowLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AnimPowLbl.ZIndex = 14
-	AnimPowLbl.Parent = AnimCard
+	AnimPowLbl.Text             = "Power: ~28"
+	AnimPowLbl.TextColor3       = Theme.AccentBright
+	AnimPowLbl.FontFace         = fMono
+	AnimPowLbl.TextSize         = 12
+	AnimPowLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AnimPowLbl.ZIndex           = 14
+	AnimPowLbl.Parent           = AnimCard
 
 	local AnimLvlLbl = Instance.new("TextLabel")
-	AnimLvlLbl.Size = UDim2.new(1, -196, 0, 18)
-	AnimLvlLbl.Position = UDim2.fromOffset(186, 88)
+	AnimLvlLbl.Size             = UDim2.new(1, -196, 0, 18)
+	AnimLvlLbl.Position         = UDim2.fromOffset(186, 88)
 	AnimLvlLbl.BackgroundTransparency = 1
-	AnimLvlLbl.Text = "Est. Level: 3"
-	AnimLvlLbl.TextColor3 = Theme.Muted
-	AnimLvlLbl.FontFace = fMono
-	AnimLvlLbl.TextSize = 11
-	AnimLvlLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AnimLvlLbl.ZIndex = 14
-	AnimLvlLbl.Parent = AnimCard
+	AnimLvlLbl.Text             = "Est. Level: 3"
+	AnimLvlLbl.TextColor3       = Theme.Muted
+	AnimLvlLbl.FontFace         = fMono
+	AnimLvlLbl.TextSize         = 11
+	AnimLvlLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AnimLvlLbl.ZIndex           = 14
+	AnimLvlLbl.Parent           = AnimCard
 
 	local AnimIncLbl = Instance.new("TextLabel")
-	AnimIncLbl.Size = UDim2.new(1, -196, 0, 18)
-	AnimIncLbl.Position = UDim2.fromOffset(186, 108)
+	AnimIncLbl.Size             = UDim2.new(1, -196, 0, 18)
+	AnimIncLbl.Position         = UDim2.fromOffset(186, 108)
 	AnimIncLbl.BackgroundTransparency = 1
-	AnimIncLbl.Text = "Income: $1/s"
-	AnimIncLbl.TextColor3 = Theme.Amber
-	AnimIncLbl.FontFace = fMono
-	AnimIncLbl.TextSize = 11
-	AnimIncLbl.TextXAlignment = Enum.TextXAlignment.Left
-	AnimIncLbl.ZIndex = 14
-	AnimIncLbl.Parent = AnimCard
+	AnimIncLbl.Text             = "Income: $1/s"
+	AnimIncLbl.TextColor3       = Theme.Amber
+	AnimIncLbl.FontFace         = fMono
+	AnimIncLbl.TextSize         = 11
+	AnimIncLbl.TextXAlignment   = Enum.TextXAlignment.Left
+	AnimIncLbl.ZIndex           = 14
+	AnimIncLbl.Parent           = AnimCard
 
 	local AnimNav = Instance.new("Frame")
-	AnimNav.Size = UDim2.new(1, -198, 0, 30)
-	AnimNav.Position = UDim2.fromOffset(186, 144)
+	AnimNav.Size             = UDim2.new(1, -198, 0, 30)
+	AnimNav.Position         = UDim2.fromOffset(186, 144)
 	AnimNav.BackgroundColor3 = Theme.Well
 	AnimNav.BackgroundTransparency = 0.2
-	AnimNav.BorderSizePixel = 0
-	AnimNav.ZIndex = 14
-	AnimNav.Parent = AnimCard
+	AnimNav.BorderSizePixel  = 0
+	AnimNav.ZIndex           = 14
+	AnimNav.Parent           = AnimCard
 	corner(AnimNav, 7, 0)
 	stroke(AnimNav, Theme.Border, 1, 0.35)
 
 	local PrevAnim = Instance.new("TextButton")
-	PrevAnim.Size = UDim2.fromOffset(32, 30)
+	PrevAnim.Size             = UDim2.fromOffset(32, 30)
 	PrevAnim.BackgroundTransparency = 1
-	PrevAnim.Text = "<"
-	PrevAnim.TextColor3 = Theme.Muted
-	PrevAnim.FontFace = fBold
-	PrevAnim.TextSize = 14
-	PrevAnim.AutoButtonColor = false
-	PrevAnim.ZIndex = 15
-	PrevAnim.Parent = AnimNav
+	PrevAnim.Text             = "<"
+	PrevAnim.TextColor3       = Theme.Muted
+	PrevAnim.FontFace         = fBold
+	PrevAnim.TextSize         = 14
+	PrevAnim.AutoButtonColor  = false
+	PrevAnim.ZIndex           = 15
+	PrevAnim.Parent           = AnimNav
 
 	local NextAnim = Instance.new("TextButton")
-	NextAnim.Size = UDim2.fromOffset(32, 30)
-	NextAnim.Position = UDim2.new(1, -32, 0, 0)
+	NextAnim.Size             = UDim2.fromOffset(32, 30)
+	NextAnim.Position         = UDim2.new(1, -32, 0, 0)
 	NextAnim.BackgroundTransparency = 1
-	NextAnim.Text = ">"
-	NextAnim.TextColor3 = Theme.Muted
-	NextAnim.FontFace = fBold
-	NextAnim.TextSize = 14
-	NextAnim.AutoButtonColor = false
-	NextAnim.ZIndex = 15
-	NextAnim.Parent = AnimNav
+	NextAnim.Text             = ">"
+	NextAnim.TextColor3       = Theme.Muted
+	NextAnim.FontFace         = fBold
+	NextAnim.TextSize         = 14
+	NextAnim.AutoButtonColor  = false
+	NextAnim.ZIndex           = 15
+	NextAnim.Parent           = AnimNav
 
 	local AnimCountLbl = Instance.new("TextLabel")
-	AnimCountLbl.Size = UDim2.new(1, -64, 1, 0)
-	AnimCountLbl.Position = UDim2.fromOffset(32, 0)
+	AnimCountLbl.Size             = UDim2.new(1, -64, 1, 0)
+	AnimCountLbl.Position         = UDim2.fromOffset(32, 0)
 	AnimCountLbl.BackgroundTransparency = 1
-	AnimCountLbl.Text = "1 / 8"
-	AnimCountLbl.TextColor3 = Theme.Text
-	AnimCountLbl.FontFace = fMono
-	AnimCountLbl.TextSize = 11
-	AnimCountLbl.ZIndex = 15
-	AnimCountLbl.Parent = AnimNav
+	AnimCountLbl.Text             = "1 / 8"
+	AnimCountLbl.TextColor3       = Theme.Text
+	AnimCountLbl.FontFace         = fMono
+	AnimCountLbl.TextSize         = 11
+	AnimCountLbl.ZIndex           = 15
+	AnimCountLbl.Parent           = AnimNav
 
 	local function load3D(modelName, rarCol)
 		local id = modelName and IconImages and IconImages.Animals and IconImages.Animals[modelName]
@@ -1935,53 +2235,53 @@ do
 	local function renderAnimal()
 		local area = areaList[curAreaIdx]
 		if not area or #curAnimals == 0 then
-			AnimNameLbl.Text = "No animals"
+			AnimNameLbl.Text  = "No animals"
 			AnimCountLbl.Text = "0 / 0"
 			load3D(nil)
 			return
 		end
 		curAnimIdx = ((curAnimIdx - 1) % #curAnimals) + 1
-		local entry = curAnimals[curAnimIdx]
-		local mName = entry.ModelName or entry.Name
-		local econ = AnimalEconomy and AnimalEconomy.Get and AnimalEconomy.Get(mName)
+		local entry   = curAnimals[curAnimIdx]
+		local mName   = entry.ModelName or entry.Name
+		local econ    = AnimalEconomy and AnimalEconomy.Get and AnimalEconomy.Get(mName)
 		local rarName = (econ and econ.Rarity) or "Common"
 		local rarInfo = RarityConfig and RarityConfig.ByName and RarityConfig.ByName[rarName]
 
-		AnimNameLbl.Text = entry.Name or mName
-		AnimRarLbl.Text = rarName
+		AnimNameLbl.Text    = entry.Name or mName
+		AnimRarLbl.Text     = rarName
 		AnimRarLbl.TextColor3 = (rarInfo and rarInfo.Color) or Theme.Muted
 
-		local rank = (econ and tonumber(econ.Rank)) or curAnimIdx
+		local rank    = (econ and tonumber(econ.Rank)) or curAnimIdx
 		local estDist = (area.StartDistance or 0) + ((rank - 0.5) / math.max(1, #curAnimals)) * (area.Length or 168)
 		local estPow, estLv = powerForDist(estDist)
-		AnimPowLbl.Text = "Power: ~" .. fmtNum(estPow)
-		AnimLvlLbl.Text = "Est. Level: " .. tostring(estLv)
-		AnimIncLbl.Text = "Income: $" .. fmtNum(econ and econ.Income or 0) .. "/s"
-		AnimCountLbl.Text = string.format("%d / %d", curAnimIdx, #curAnimals)
+		AnimPowLbl.Text     = "Power: ~" .. fmtNum(estPow)
+		AnimLvlLbl.Text     = "Est. Level: " .. tostring(estLv)
+		AnimIncLbl.Text     = "Income: $" .. fmtNum(econ and econ.Income or 0) .. "/s"
+		AnimCountLbl.Text   = string.format("%d / %d", curAnimIdx, #curAnimals)
 		load3D(mName, rarInfo and rarInfo.Color)
 	end
 
 	local function renderArea()
 		if #areaList == 0 then return end
 		curAreaIdx = ((curAreaIdx - 1) % #areaList) + 1
-		local area = areaList[curAreaIdx]
+		local area  = areaList[curAreaIdx]
 		local sDist = area.StartDistance or 0
 		local eDist = sDist + (area.Length or 0)
 		local pStart, lvStart = powerForDist(sDist)
-		local pEnd = powerForDist(eDist)
+		local pEnd  = powerForDist(eDist)
 
-		AreaTitle.Text = string.format("%s (%d/%d)", area.Name or area.Key, curAreaIdx, #areaList)
-		AreaPowLbl.Text = string.format("Power: %s - %s", fmtNum(pStart), fmtNum(pEnd))
-		AreaMetaLbl.Text = string.format("Min Level: %d  |  Dist: %dm - %dm", lvStart, math.floor(sDist), math.floor(eDist))
+		AreaTitle.Text    = string.format("%s (%d/%d)", area.Name or area.Key, curAreaIdx, #areaList)
+		AreaPowLbl.Text   = string.format("Power: %s - %s", fmtNum(pStart), fmtNum(pEnd))
+		AreaMetaLbl.Text  = string.format("Min Level: %d  |  Dist: %dm - %dm", lvStart, math.floor(sDist), math.floor(eDist))
 
 		local myPow = (DataCtrl and LevelConfig) and LevelConfig.ThrowPowerForLevel(DataCtrl:Get("Level") or 1) or 0
 		if myPow >= pStart then
-			ReachBadge.Text = "Unlocked"
-			ReachBadge.TextColor3 = Theme.AccentBright
+			ReachBadge.Text        = "Unlocked"
+			ReachBadge.TextColor3  = Theme.AccentBright
 			ReachBadge.BackgroundColor3 = Theme.AccentSoft
 		else
-			ReachBadge.Text = "Need +" .. fmtNum(pStart - myPow)
-			ReachBadge.TextColor3 = Theme.Amber
+			ReachBadge.Text        = "Need +" .. fmtNum(pStart - myPow)
+			ReachBadge.TextColor3  = Theme.Amber
 			ReachBadge.BackgroundColor3 = Theme.Well
 		end
 
@@ -1991,8 +2291,8 @@ do
 				if type(info) == "table" and info.Area == area.Key then
 					table.insert(curAnimals, {
 						ModelName = mName,
-						Name = info.DisplayName or info.Name or mName,
-						Rank = tonumber(info.Rank) or 999,
+						Name      = info.DisplayName or info.Name or mName,
+						Rank      = tonumber(info.Rank) or 999,
 					})
 				end
 			end
@@ -2014,88 +2314,88 @@ end
 local PageEvents = makeTab("Events", "Events", Icons.Events)
 
 local EvCard = Instance.new("Frame")
-EvCard.Size = UDim2.new(1, 0, 0, 64)
+EvCard.Size             = UDim2.new(1, 0, 0, 64)
 EvCard.BackgroundColor3 = Theme.Row
-EvCard.BorderSizePixel = 0
-EvCard.LayoutOrder = 1
-EvCard.ZIndex = 13
-EvCard.Parent = PageEvents
+EvCard.BorderSizePixel  = 0
+EvCard.LayoutOrder      = 1
+EvCard.ZIndex           = 13
+EvCard.Parent           = PageEvents
 corner(EvCard, 9, 0)
 stroke(EvCard, Theme.Border, 1, 0.5)
 addSurface(EvCard, 0.08)
 
 local EvTitle = Instance.new("TextLabel")
-EvTitle.Size = UDim2.new(1, -124, 0, 20)
-EvTitle.Position = UDim2.fromOffset(12, 8)
+EvTitle.Size             = UDim2.new(1, -124, 0, 20)
+EvTitle.Position         = UDim2.fromOffset(12, 8)
 EvTitle.BackgroundTransparency = 1
-EvTitle.Text = "Thanksgiving Event"
-EvTitle.TextColor3 = Theme.Text
-EvTitle.FontFace = fBold
-EvTitle.TextSize = 13
-EvTitle.TextXAlignment = Enum.TextXAlignment.Left
-EvTitle.ZIndex = 14
-EvTitle.Parent = EvCard
+EvTitle.Text             = "Thanksgiving Event"
+EvTitle.TextColor3       = Theme.Text
+EvTitle.FontFace         = fBold
+EvTitle.TextSize         = 13
+EvTitle.TextXAlignment   = Enum.TextXAlignment.Left
+EvTitle.ZIndex           = 14
+EvTitle.Parent           = EvCard
 
 local EvFeastBadge = Instance.new("TextLabel")
-EvFeastBadge.Size = UDim2.fromOffset(106, 20)
-EvFeastBadge.Position = UDim2.new(1, -116, 0, 8)
+EvFeastBadge.Size             = UDim2.fromOffset(106, 20)
+EvFeastBadge.Position         = UDim2.new(1, -116, 0, 8)
 EvFeastBadge.BackgroundColor3 = Theme.Well
 EvFeastBadge.BackgroundTransparency = 0.2
-EvFeastBadge.Text = "Feast: --:--"
-EvFeastBadge.TextColor3 = Theme.Amber
-EvFeastBadge.FontFace = fMono
-EvFeastBadge.TextSize = 10
-EvFeastBadge.ZIndex = 14
-EvFeastBadge.Parent = EvCard
+EvFeastBadge.Text             = "Feast: --:--"
+EvFeastBadge.TextColor3       = Theme.Amber
+EvFeastBadge.FontFace         = fMono
+EvFeastBadge.TextSize         = 10
+EvFeastBadge.ZIndex           = 14
+EvFeastBadge.Parent           = EvCard
 corner(EvFeastBadge, 6, 0)
 
 local EvStatsLbl = Instance.new("TextLabel")
-EvStatsLbl.Size = UDim2.new(1, -24, 0, 20)
-EvStatsLbl.Position = UDim2.fromOffset(12, 36)
+EvStatsLbl.Size             = UDim2.new(1, -24, 0, 20)
+EvStatsLbl.Position         = UDim2.fromOffset(12, 36)
 EvStatsLbl.BackgroundTransparency = 1
-EvStatsLbl.Text = "Ing: 0/0/0  |  M:0 B:0 R:0"
-EvStatsLbl.TextColor3 = Theme.Muted
-EvStatsLbl.FontFace = fMono
-EvStatsLbl.TextSize = 11
-EvStatsLbl.TextXAlignment = Enum.TextXAlignment.Left
-EvStatsLbl.ZIndex = 14
-EvStatsLbl.Parent = EvCard
+EvStatsLbl.Text             = "Ing: 0/0/0  |  M:0 B:0 R:0"
+EvStatsLbl.TextColor3       = Theme.Muted
+EvStatsLbl.FontFace         = fMono
+EvStatsLbl.TextSize         = 11
+EvStatsLbl.TextXAlignment   = Enum.TextXAlignment.Left
+EvStatsLbl.ZIndex           = 14
+EvStatsLbl.Parent           = EvCard
 
 addToggle(PageEvents, 2, "Auto Craft Sandwiches", "AutoCraft")
-addSegmented(PageEvents, 3, "Craft Order", "CraftOrder", { "Best", "Mega", "Big", "Regular" }, saveCfg)
-addToggle(PageEvents, 4, "Auto Claim Rewards", "AutoEventClaim")
-addToggle(PageEvents, 5, "Auto Use Sandwich", "AutoUseSandwich")
-addSegmented(PageEvents, 6, "Use Sandwich", "UseSandwich", { "Best", "Mega", "Big", "Regular" }, saveCfg)
-addToggle(PageEvents, 7, "Auto Sandwich Stack", "AutoSandwichStack")
+addSegmented(PageEvents, 3, "Craft Order",   "CraftOrder",  { "Best","Mega","Big","Regular" }, saveCfg)
+addToggle(PageEvents, 4, "Auto Claim Rewards",    "AutoEventClaim")
+addToggle(PageEvents, 5, "Auto Use Sandwich",     "AutoUseSandwich")
+addSegmented(PageEvents, 6, "Use Sandwich",  "UseSandwich", { "Best","Mega","Big","Regular" }, saveCfg)
+addToggle(PageEvents, 7, "Auto Sandwich Stack",   "AutoSandwichStack")
 
 local function refreshEventCard()
 	local periodSec = ((ThanksgivingConfig and ThanksgivingConfig.PeriodMinutes) or 30) * 60
-	local runSec = ((ThanksgivingConfig and ThanksgivingConfig.RunMinutes) or 5) * 60
-	local tNow = workspace:GetServerTimeNow()
-	local inPeriod = tNow % periodSec
+	local runSec    = ((ThanksgivingConfig and ThanksgivingConfig.RunMinutes)    or  5) * 60
+	local tNow      = workspace:GetServerTimeNow()
+	local inPeriod  = tNow % periodSec
 	if inPeriod < runSec then
 		local rem = math.max(0, math.floor(runSec - inPeriod))
-		EvFeastBadge.Text = string.format("FEAST %d:%02d", math.floor(rem / 60), rem % 60)
-		EvFeastBadge.TextColor3 = Theme.AccentBright
+		EvFeastBadge.Text        = string.format("FEAST %d:%02d", math.floor(rem/60), rem%60)
+		EvFeastBadge.TextColor3  = Theme.AccentBright
 		EvFeastBadge.BackgroundColor3 = Theme.AccentSoft
 	else
 		local rem = math.max(0, math.floor(periodSec - inPeriod))
-		EvFeastBadge.Text = string.format("Feast %d:%02d", math.floor(rem / 60), rem % 60)
-		EvFeastBadge.TextColor3 = Theme.Amber
+		EvFeastBadge.Text        = string.format("Feast %d:%02d", math.floor(rem/60), rem%60)
+		EvFeastBadge.TextColor3  = Theme.Amber
 		EvFeastBadge.BackgroundColor3 = Theme.Well
 	end
 
 	local tg = DataCtrl and DataCtrl:Get("Thanksgiving")
 	if type(tg) == "table" then
 		local ing = type(tg.Ingredients) == "table" and tg.Ingredients or {}
-		local sw = type(tg.Sandwiches) == "table" and tg.Sandwiches or {}
+		local sw  = type(tg.Sandwiches)  == "table" and tg.Sandwiches  or {}
 		EvStatsLbl.Text = string.format(
 			"Ing: %d/%d/%d  |  M:%d  B:%d  R:%d",
 			tonumber(ing.SweetPotato) or 0,
-			tonumber(ing.Cornbread) or 0,
+			tonumber(ing.Cornbread)   or 0,
 			tonumber(ing.CranberrySauce) or 0,
-			tonumber(sw.Mega) or 0,
-			tonumber(sw.Big) or 0,
+			tonumber(sw.Mega)    or 0,
+			tonumber(sw.Big)     or 0,
 			tonumber(sw.Regular) or 0
 		)
 	end
@@ -2111,7 +2411,7 @@ if Remotes then
 			if type(sw) ~= "table" then return end
 			local pick = nil
 			if State.UseSandwich == "Best" then
-				for _, k in ipairs({ "Mega", "Big", "Regular" }) do
+				for _, k in ipairs({ "Mega","Big","Regular" }) do
 					if (tonumber(sw[k]) or 0) > 0 then pick = k break end
 				end
 			elseif (tonumber(sw[State.UseSandwich]) or 0) > 0 then
@@ -2144,10 +2444,10 @@ if Remotes then
 			if type(drops) ~= "table" then return end
 			for _, d in ipairs(drops) do
 				if type(d) == "table" and d.Id ~= nil and d.Kind ~= "Pinecone" then
-					local at = tonumber(d.LandAt or d.At) or workspace:GetServerTimeNow()
+					local at      = tonumber(d.LandAt or d.At) or workspace:GetServerTimeNow()
 					local delaySec = math.max(0.05, at - workspace:GetServerTimeNow())
-					local dropId = d.Id
-					local dropX = tonumber(d.X) or 0
+					local dropId  = d.Id
+					local dropX   = tonumber(d.X) or 0
 					task.delay(delaySec, function()
 						if alive and State.AutoSandwichStack then
 							pcall(Remotes.Invoke, "SandwichStack_Catch", dropId, dropX, at)
@@ -2170,11 +2470,11 @@ task.spawn(function()
 			local tg = DataCtrl:Get("Thanksgiving")
 			if type(tg) == "table" then
 				if State.AutoCraft then
-					local ing = type(tg.Ingredients) == "table" and tg.Ingredients or {}
+					local ing      = type(tg.Ingredients) == "table" and tg.Ingredients or {}
 					local totalIng = (tonumber(ing.SweetPotato) or 0)
 						+ (tonumber(ing.Cornbread) or 0)
 						+ (tonumber(ing.CranberrySauce) or 0)
-					local need = { Mega = 9, Big = 6, Regular = 3 }
+					local need     = { Mega = 9, Big = 6, Regular = 3 }
 					local orderKey = nil
 					if State.CraftOrder == "Best" then
 						if totalIng >= 9 then orderKey = "Mega"
@@ -2190,8 +2490,8 @@ task.spawn(function()
 				end
 
 				if State.AutoEventClaim then
-					local every = (ThanksgivingConfig and ThanksgivingConfig.RewardEvery) or 5
-					local made = tonumber(tg.Made) or 0
+					local every   = (ThanksgivingConfig and ThanksgivingConfig.RewardEvery) or 5
+					local made    = tonumber(tg.Made) or 0
 					local claimed = tonumber(tg.RewardsClaimed) or 0
 					if math.floor(made / every) > claimed then
 						pcall(Remotes.Invoke, "Thanksgiving_Action", "Claim")
@@ -2202,10 +2502,10 @@ task.spawn(function()
 
 			if State.AutoSandwichStack then
 				local startAttr = (SandwichStackConfig and SandwichStackConfig.MinigameStartAttribute) or "SandwichStackMinigameStart"
-				local endAttr = (SandwichStackConfig and SandwichStackConfig.MinigameEndAttribute) or "SandwichStackMinigameEnd"
-				local runAttr = (SandwichStackConfig and SandwichStackConfig.RunKeyAttribute) or "SandwichStackRun"
-				local sAt = workspace:GetAttribute(startAttr)
-				local eAt = workspace:GetAttribute(endAttr)
+				local endAttr   = (SandwichStackConfig and SandwichStackConfig.MinigameEndAttribute)   or "SandwichStackMinigameEnd"
+				local runAttr   = (SandwichStackConfig and SandwichStackConfig.RunKeyAttribute)        or "SandwichStackRun"
+				local sAt  = workspace:GetAttribute(startAttr)
+				local eAt  = workspace:GetAttribute(endAttr)
 				local rKey = workspace:GetAttribute(runAttr)
 				local nowS = workspace:GetServerTimeNow()
 				if type(sAt) == "number" and type(eAt) == "number" and nowS >= sAt and nowS < eAt and rKey ~= joinedRun then
@@ -2224,20 +2524,17 @@ addToggle(PageSettings, 1, "Auto Save Config", "AutoSave", function(on)
 	if on then saveCfg() end
 end)
 addSlider(PageSettings, 2, "Background Transparency", "BgTransparency", 0, 70, 5, "%", "%d", function()
-	updateAlpha()
-	saveCfg()
+	updateAlpha(); saveCfg()
 end)
 addToggle(PageSettings, 3, "Border Glow", "BorderGlow", function()
-	updateGlow()
-	saveCfg()
+	updateGlow(); saveCfg()
 end)
 addSlider(PageSettings, 4, "Glow Speed", "GlowSpeed", 30, 220, 10, "", "%d", saveCfg)
 addToggle(PageSettings, 5, "Cooldown HUD", "CooldownHud", function()
-	updateStatus()
-	saveCfg()
+	updateStatus(); saveCfg()
 end)
-addSegmented(PageSettings, 6, "UI Scale", "ScaleLabel", { "85%", "100%", "115%", "130%" }, function(val)
-	local map = { ["85%"] = 0.85, ["100%"] = 1.0, ["115%"] = 1.15, ["130%"] = 1.30 }
+addSegmented(PageSettings, 6, "UI Scale", "ScaleLabel", { "85%","100%","115%","130%" }, function(val)
+	local map = { ["85%"]=0.85,["100%"]=1.0,["115%"]=1.15,["130%"]=1.30 }
 	State.UiScale = map[val] or 1.0
 	local sc = getScale()
 	tw(WinScale, 0.16, { Scale = sc })
@@ -2246,92 +2543,91 @@ addSegmented(PageSettings, 6, "UI Scale", "ScaleLabel", { "85%", "100%", "115%",
 end)
 
 local KeyRow = Instance.new("Frame")
-KeyRow.Name = "Keybind_ToggleKey"
-KeyRow.Size = UDim2.new(1, 0, 0, 44)
+KeyRow.Name             = "Keybind_ToggleKey"
+KeyRow.Size             = UDim2.new(1, 0, 0, 44)
 KeyRow.BackgroundColor3 = Theme.Row
-KeyRow.BorderSizePixel = 0
-KeyRow.LayoutOrder = 7
-KeyRow.ZIndex = 13
-KeyRow.Parent = PageSettings
+KeyRow.BorderSizePixel  = 0
+KeyRow.LayoutOrder      = 7
+KeyRow.ZIndex           = 13
+KeyRow.Parent           = PageSettings
 corner(KeyRow, 9, 0)
 stroke(KeyRow, Theme.Border, 1, 0.5)
 addSurface(KeyRow, 0.08)
 
 local KeyLbl = Instance.new("TextLabel")
-KeyLbl.Size = UDim2.new(1, -130, 1, 0)
-KeyLbl.Position = UDim2.fromOffset(14, 0)
+KeyLbl.Size             = UDim2.new(1, -130, 1, 0)
+KeyLbl.Position         = UDim2.fromOffset(14, 0)
 KeyLbl.BackgroundTransparency = 1
-KeyLbl.Text = "Toggle Key"
-KeyLbl.TextColor3 = Theme.Text
-KeyLbl.FontFace = fSemi
-KeyLbl.TextSize = 14
-KeyLbl.TextXAlignment = Enum.TextXAlignment.Left
-KeyLbl.ZIndex = 14
-KeyLbl.Parent = KeyRow
+KeyLbl.Text             = "Toggle Key"
+KeyLbl.TextColor3       = Theme.Text
+KeyLbl.FontFace         = fSemi
+KeyLbl.TextSize         = 14
+KeyLbl.TextXAlignment   = Enum.TextXAlignment.Left
+KeyLbl.ZIndex           = 14
+KeyLbl.Parent           = KeyRow
 
 local KeyBtn = Instance.new("TextButton")
-KeyBtn.Size = UDim2.fromOffset(104, 26)
-KeyBtn.Position = UDim2.new(1, -116, 0.5, -13)
+KeyBtn.Size             = UDim2.fromOffset(104, 26)
+KeyBtn.Position         = UDim2.new(1, -116, 0.5, -13)
 KeyBtn.BackgroundColor3 = Theme.Well
 KeyBtn.BackgroundTransparency = 0.2
-KeyBtn.Text = State.ToggleKey.Name
-KeyBtn.TextColor3 = Theme.AccentBright
-KeyBtn.FontFace = fMono
-KeyBtn.TextSize = 11
-KeyBtn.AutoButtonColor = false
-KeyBtn.ZIndex = 14
-KeyBtn.Parent = KeyRow
+KeyBtn.Text             = State.ToggleKey.Name
+KeyBtn.TextColor3       = Theme.AccentBright
+KeyBtn.FontFace         = fMono
+KeyBtn.TextSize         = 11
+KeyBtn.AutoButtonColor  = false
+KeyBtn.ZIndex           = 14
+KeyBtn.Parent           = KeyRow
 corner(KeyBtn, 6, 0)
 
 local bindingKey = false
 KeyBtn.MouseButton1Click:Connect(function()
-	bindingKey = true
-	KeyBtn.Text = "..."
+	bindingKey        = true
+	KeyBtn.Text       = "..."
 	KeyBtn.TextColor3 = Theme.Amber
 end)
 
 local ActionRow = Instance.new("Frame")
-ActionRow.Size = UDim2.new(1, 0, 0, 38)
+ActionRow.Size                  = UDim2.new(1, 0, 0, 38)
 ActionRow.BackgroundTransparency = 1
-ActionRow.LayoutOrder = 8
-ActionRow.ZIndex = 13
-ActionRow.Parent = PageSettings
+ActionRow.LayoutOrder           = 8
+ActionRow.ZIndex                = 13
+ActionRow.Parent                = PageSettings
 
 local ResetBtn = Instance.new("TextButton")
-ResetBtn.Size = UDim2.new(0.5, -4, 1, 0)
+ResetBtn.Size             = UDim2.new(0.5, -4, 1, 0)
 ResetBtn.BackgroundColor3 = Theme.Row
-ResetBtn.Text = "Reset Position"
-ResetBtn.TextColor3 = Theme.Text
-ResetBtn.FontFace = fSemi
-ResetBtn.TextSize = 13
-ResetBtn.AutoButtonColor = false
-ResetBtn.ZIndex = 14
-ResetBtn.Parent = ActionRow
+ResetBtn.Text             = "Reset Position"
+ResetBtn.TextColor3       = Theme.Text
+ResetBtn.FontFace         = fSemi
+ResetBtn.TextSize         = 13
+ResetBtn.AutoButtonColor  = false
+ResetBtn.ZIndex           = 14
+ResetBtn.Parent           = ActionRow
 corner(ResetBtn, 8, 0)
 stroke(ResetBtn, Theme.Border, 1, 0.4)
 addSurface(ResetBtn, 0.08)
 
 local UnloadBtn = Instance.new("TextButton")
-UnloadBtn.Size = UDim2.new(0.5, -4, 1, 0)
-UnloadBtn.Position = UDim2.new(0.5, 4, 0, 0)
+UnloadBtn.Size             = UDim2.new(0.5, -4, 1, 0)
+UnloadBtn.Position         = UDim2.new(0.5, 4, 0, 0)
 UnloadBtn.BackgroundColor3 = Theme.DangerBg
 UnloadBtn.BackgroundTransparency = 0.15
-UnloadBtn.Text = "Unload"
-UnloadBtn.TextColor3 = Theme.Danger
-UnloadBtn.FontFace = fSemi
-UnloadBtn.TextSize = 13
-UnloadBtn.AutoButtonColor = false
-UnloadBtn.ZIndex = 14
-UnloadBtn.Parent = ActionRow
+UnloadBtn.Text             = "Unload"
+UnloadBtn.TextColor3       = Theme.Danger
+UnloadBtn.FontFace         = fSemi
+UnloadBtn.TextSize         = 13
+UnloadBtn.AutoButtonColor  = false
+UnloadBtn.ZIndex           = 14
+UnloadBtn.Parent           = ActionRow
 corner(UnloadBtn, 8, 0)
 stroke(UnloadBtn, Theme.Danger, 1, 0.55)
 
 ResetBtn.MouseButton1Click:Connect(function()
-	tw(Window, 0.2, { Position = UDim2.fromScale(0.5, 0.5) })
+	tw(Window,    0.2, { Position = UDim2.fromScale(0.5, 0.5) })
 	tw(OrbButton, 0.2, { Position = ORB_POS })
-	tw(HudBox, 0.2, { Position = HUD_POS })
+	tw(HudBox,    0.2, { Position = HUD_POS })
 end)
-
 
 do
 	local dragInp, dStart, pStart = nil, Vector3.zero, Window.Position
@@ -2339,8 +2635,8 @@ do
 		if not dragInp and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
 			if (inp.Position.Y - Window.AbsolutePosition.Y) <= 52 * WinScale.Scale then
 				dragInp = inp
-				dStart = inp.Position
-				pStart = Window.Position
+				dStart  = inp.Position
+				pStart  = Window.Position
 			end
 		end
 	end)
@@ -2353,9 +2649,7 @@ do
 		end
 	end))
 	track(uis.InputEnded:Connect(function(inp)
-		if dragInp and inp == dragInp then
-			dragInp = nil
-		end
+		if dragInp and inp == dragInp then dragInp = nil end
 	end))
 end
 
@@ -2371,8 +2665,8 @@ do
 	end)
 	OrbButton.InputBegan:Connect(function(inp)
 		if not dragInp and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
-			dragInp = inp
-			moved = false
+			dragInp  = inp
+			moved    = false
 			startInp = inp.Position
 			startPos = OrbButton.Position
 			tw(OrbScale, 0.08, { Scale = 0.94 })
@@ -2382,14 +2676,14 @@ do
 		if not dragInp then return end
 		if (dragInp.UserInputType == Enum.UserInputType.Touch and inp == dragInp)
 			or (dragInp.UserInputType == Enum.UserInputType.MouseButton1 and inp.UserInputType == Enum.UserInputType.MouseMovement) then
-			local d = inp.Position - startInp
+			local d      = inp.Position - startInp
 			local thresh = (dragInp.UserInputType == Enum.UserInputType.Touch) and 9 or 6
 			if d.Magnitude >= thresh then moved = true end
 			if moved then
 				local cam = workspace.CurrentCamera
-				local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
-				local nx = math.clamp(startPos.X.Scale * vp.X + startPos.X.Offset + d.X, 8, vp.X - 66)
-				local ny = math.clamp(startPos.Y.Scale * vp.Y + startPos.Y.Offset + d.Y, 8, vp.Y - 66)
+				local vp  = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+				local nx  = math.clamp(startPos.X.Scale * vp.X + startPos.X.Offset + d.X, 8, vp.X - 66)
+				local ny  = math.clamp(startPos.Y.Scale * vp.Y + startPos.Y.Offset + d.Y, 8, vp.Y - 66)
 				OrbButton.Position = UDim2.fromOffset(nx, ny)
 			end
 		end
@@ -2406,9 +2700,9 @@ end
 track(uis.InputBegan:Connect(function(inp, gpe)
 	if bindingKey then
 		if inp.UserInputType == Enum.UserInputType.Keyboard and inp.KeyCode ~= Enum.KeyCode.Unknown then
-			bindingKey = false
-			State.ToggleKey = inp.KeyCode
-			KeyBtn.Text = inp.KeyCode.Name
+			bindingKey        = false
+			State.ToggleKey   = inp.KeyCode
+			KeyBtn.Text       = inp.KeyCode.Name
 			KeyBtn.TextColor3 = Theme.AccentBright
 			if not isMobile then FooterLbl.Text = inp.KeyCode.Name end
 			saveCfg()
@@ -2425,28 +2719,26 @@ do
 	HudBox.InputBegan:Connect(function(inp)
 		if not dragInp and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
 			dragInp = inp
-			dStart = inp.Position
-			pStart = HudBox.Position
+			dStart  = inp.Position
+			pStart  = HudBox.Position
 		end
 	end)
 	track(uis.InputChanged:Connect(function(inp)
 		if not dragInp then return end
 		if (dragInp.UserInputType == Enum.UserInputType.Touch and inp == dragInp)
 			or (dragInp.UserInputType == Enum.UserInputType.MouseButton1 and inp.UserInputType == Enum.UserInputType.MouseMovement) then
-			local d = inp.Position - dStart
+			local d  = inp.Position - dStart
 			local cam = workspace.CurrentCamera
-			local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
-			local w = math.max(120, HudBox.AbsoluteSize.X)
-			local h = math.max(64, HudBox.AbsoluteSize.Y)
-			local nx = math.clamp(pStart.X.Offset + d.X, 6, math.max(6, vp.X - w - 6))
-			local ny = math.clamp(pStart.Y.Offset + d.Y, 6, math.max(6, vp.Y - h - 6))
+			local vp  = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+			local w   = math.max(120, HudBox.AbsoluteSize.X)
+			local h   = math.max(64,  HudBox.AbsoluteSize.Y)
+			local nx  = math.clamp(pStart.X.Offset + d.X, 6, math.max(6, vp.X - w - 6))
+			local ny  = math.clamp(pStart.Y.Offset + d.Y, 6, math.max(6, vp.Y - h - 6))
 			HudBox.Position = UDim2.fromOffset(nx, ny)
 		end
 	end))
 	track(uis.InputEnded:Connect(function(inp)
-		if dragInp and inp == dragInp then
-			dragInp = nil
-		end
+		if dragInp and inp == dragInp then dragInp = nil end
 	end))
 end
 
@@ -2454,12 +2746,10 @@ local vpConn = nil
 local function onViewportChanged()
 	if not alive then return end
 	local sc = getScale()
-	if not animLock then
-		WinScale.Scale = sc
-	end
+	if not animLock then WinScale.Scale = sc end
 	HudScale.Scale = math.clamp(sc, 0.62, 1.0)
 	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize
+	local vp  = cam and cam.ViewportSize
 	if vp and vp.X > 0 and vp.Y > 0 then
 		if OrbButton.Position.X.Scale == 0 and OrbButton.Position.Y.Scale == 0 then
 			OrbButton.Position = UDim2.fromOffset(
@@ -2468,7 +2758,7 @@ local function onViewportChanged()
 			)
 		end
 		local w = math.max(120, HudBox.AbsoluteSize.X)
-		local h = math.max(64, HudBox.AbsoluteSize.Y)
+		local h = math.max(64,  HudBox.AbsoluteSize.Y)
 		HudBox.Position = UDim2.fromOffset(
 			math.clamp(HudBox.Position.X.Offset, 6, math.max(6, vp.X - w - 6)),
 			math.clamp(HudBox.Position.Y.Offset, 6, math.max(6, vp.Y - h - 6))
@@ -2508,7 +2798,7 @@ track(RunService.RenderStepped:Connect(function(dt)
 		lastHudTick = now
 
 		local readyAt = lp:GetAttribute("ThrowReadyAt")
-		local cdRem = (type(readyAt) == "number") and math.max(0, readyAt - workspace:GetServerTimeNow()) or 0
+		local cdRem   = (type(readyAt) == "number") and math.max(0, readyAt - workspace:GetServerTimeNow()) or 0
 		if cdRem > lastCdMax then
 			lastCdMax = cdRem
 		elseif cdRem <= 0.02 then
@@ -2516,80 +2806,79 @@ track(RunService.RenderStepped:Connect(function(dt)
 		end
 
 		if cdRem > 0.05 then
-			HudCdLbl.Text = string.format("CD: %.1fs", cdRem)
+			HudCdLbl.Text      = string.format("CD: %.1fs", cdRem)
 			HudCdLbl.TextColor3 = Theme.Amber
 		else
-			HudCdLbl.Text = "CD: Ready"
+			HudCdLbl.Text      = "CD: Ready"
 			HudCdLbl.TextColor3 = Theme.AccentBright
 		end
 
-		local st = DataCtrl and DataCtrl:Get("Stats")
+		local st          = DataCtrl and DataCtrl:Get("Stats")
 		local totalCaught = (type(st) == "table" and tonumber(st.TotalCaught)) or (DataCtrl and tonumber(DataCtrl:Get("Throws"))) or 0
-		HudTotalLbl.Text = "Total Catches: " .. tostring(math.floor(totalCaught))
+		HudTotalLbl.Text  = "Total Catches: " .. tostring(math.floor(totalCaught))
 
 		if State.AutoCycle then
 			local isTrain = (phase == "Train")
-
-			HudModeLbl.Text = "Auto Cycle"
+			HudModeLbl.Text  = "Auto Cycle"
 			HudPhasePill.Text = isTrain and "TRAIN" or "THROW"
-			HudPhasePill.TextColor3 = isTrain and Theme.AccentBright or Theme.Amber
+			HudPhasePill.TextColor3    = isTrain and Theme.AccentBright or Theme.Amber
 			HudPhasePill.BackgroundColor3 = isTrain and Theme.AccentSoft or Theme.Well
-			HudPhaseStroke.Color = isTrain and Theme.Accent or Theme.Amber
+			HudPhaseStroke.Color       = isTrain and Theme.Accent or Theme.Amber
 
 			if isTrain then
-				local dur = math.max(1, phaseDur)
+				local dur     = math.max(1, phaseDur)
 				local elapsed = math.clamp(now - phaseStart, 0, dur)
-				local left = math.max(0, dur - elapsed)
+				local left    = math.max(0, dur - elapsed)
 				HudTimerLbl.Text = "Next: Throw"
 				HudTimerVal.Text = string.format("%.1fs / %ds", left, dur)
-				HudFill.Size = UDim2.fromScale(math.clamp(1 - (elapsed / dur), 0, 1), 1)
+				HudFill.Size     = UDim2.fromScale(math.clamp(1 - (elapsed / dur), 0, 1), 1)
 				HudFill.BackgroundColor3 = Theme.Accent
 			else
 				local target = math.max(1, State.ThrowCatches)
-				local done = math.min(phaseCatches, target)
+				local done   = math.min(phaseCatches, target)
 				HudTimerLbl.Text = "Catches"
 				HudTimerVal.Text = string.format("%d / %d", done, target)
-				HudFill.Size = UDim2.fromScale(math.clamp(done / target, 0, 1), 1)
+				HudFill.Size     = UDim2.fromScale(math.clamp(done / target, 0, 1), 1)
 				HudFill.BackgroundColor3 = Theme.Amber
 			end
 
-			HudStatLbl.Text = "Cycles: " .. tostring(cycleCount)
+			HudStatLbl.Text      = "Cycles: " .. tostring(cycleCount)
 			HudStatLbl.TextColor3 = Theme.Muted
 		elseif State.AutoThrow then
-			HudModeLbl.Text = "Auto Throw"
+			HudModeLbl.Text  = "Auto Throw"
 			HudPhasePill.Text = State.InstantThrow and "INSTANT" or "THROW"
-			HudPhasePill.TextColor3 = Theme.AccentBright
+			HudPhasePill.TextColor3    = Theme.AccentBright
 			HudPhasePill.BackgroundColor3 = Theme.AccentSoft
-			HudPhaseStroke.Color = Theme.Accent
+			HudPhaseStroke.Color       = Theme.Accent
 
 			HudTimerLbl.Text = "Throw CD"
 			if cdRem > 0.05 then
 				HudTimerVal.Text = string.format("%.1fs", cdRem)
 				local a = (lastCdMax > 0) and math.clamp(1 - (cdRem / lastCdMax), 0, 1) or 0
-				HudFill.Size = UDim2.fromScale(a, 1)
+				HudFill.Size     = UDim2.fromScale(a, 1)
 				HudFill.BackgroundColor3 = Theme.Amber
 			else
 				HudTimerVal.Text = "Ready"
-				HudFill.Size = UDim2.fromScale(1, 1)
+				HudFill.Size     = UDim2.fromScale(1, 1)
 				HudFill.BackgroundColor3 = Theme.Accent
 			end
 
-			HudStatLbl.Text = "Catches: " .. tostring(throwCount)
+			HudStatLbl.Text      = "Catches: " .. tostring(throwCount)
 			HudStatLbl.TextColor3 = Theme.Muted
 		elseif State.AutoTrain then
 			local isRun = lp:GetAttribute("Training") == true or (TrainCtrl and type(TrainCtrl.IsRunning) == "function" and TrainCtrl.IsRunning())
-			HudModeLbl.Text = "Auto Train"
+			HudModeLbl.Text  = "Auto Train"
 			HudPhasePill.Text = isRun and "ACTIVE" or "WAIT"
-			HudPhasePill.TextColor3 = Theme.AccentBright
+			HudPhasePill.TextColor3    = Theme.AccentBright
 			HudPhasePill.BackgroundColor3 = Theme.AccentSoft
-			HudPhaseStroke.Color = Theme.Accent
+			HudPhaseStroke.Color       = Theme.Accent
 
 			HudTimerLbl.Text = "Status"
 			HudTimerVal.Text = isRun and "Training" or "Starting"
-			HudFill.Size = UDim2.fromScale(isRun and 1 or 0.35, 1)
+			HudFill.Size     = UDim2.fromScale(isRun and 1 or 0.35, 1)
 			HudFill.BackgroundColor3 = Theme.Accent
 
-			HudStatLbl.Text = State.AntiAfk and "AFK: Safe" or "AFK: Off"
+			HudStatLbl.Text      = State.AntiAfk and "AFK: Safe" or "AFK: Off"
 			HudStatLbl.TextColor3 = State.AntiAfk and Theme.AccentBright or Theme.Dim
 		end
 	end
@@ -2614,11 +2903,10 @@ local function cleanup()
 	pcall(function() if Gui then Gui:Destroy() end end)
 end
 
-
 local function hit2x()
-	local tseq = pg:FindFirstChild("TrainingSequence")
+	local tseq  = pg:FindFirstChild("TrainingSequence")
 	local layer = tseq and tseq:FindFirstChild("TapBonusLayer", true)
-	local btn = layer and layer:FindFirstChildWhichIsA("ImageButton")
+	local btn   = layer and layer:FindFirstChildWhichIsA("ImageButton")
 	if btn and btn.Parent and btn.Active and type(firesignal) == "function" then
 		pcall(firesignal, btn.Activated)
 		return true
@@ -2670,7 +2958,7 @@ end)
 task.spawn(function()
 	while alive do
 		if shouldTrain() then
-			local stand = DataCtrl and (DataCtrl:Get("Stand") or 0) or 0
+			local stand   = DataCtrl and (DataCtrl:Get("Stand") or 0) or 0
 			local running = TrainCtrl and type(TrainCtrl.IsRunning) == "function" and TrainCtrl.IsRunning()
 			if stand < 1 then
 				task.wait(0.8)
@@ -2678,7 +2966,7 @@ task.spawn(function()
 				task.wait(0.25)
 			elseif not running and lp:GetAttribute("Training") ~= true then
 				local char = lp.Character
-				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				local hrp  = char and char:FindFirstChild("HumanoidRootPart")
 				local spot = getTrainCF()
 				if hrp and spot and (hrp.Position - spot.Position).Magnitude > 10 then
 					hrp.AssemblyLinearVelocity = Vector3.zero
@@ -2717,9 +3005,9 @@ task.spawn(function()
 		if State.AutoCycle then
 			local stand = DataCtrl and (DataCtrl:Get("Stand") or 0) or 0
 			if stand >= 1 then
-				phase = "Train"
+				phase      = "Train"
 				phaseStart = os.clock()
-				phaseDur = State.TrainTime
+				phaseDur   = State.TrainTime
 				if not waitWhile(State.TrainTime, function() return State.AutoCycle end) then
 					stopTrain()
 					continue
@@ -2728,14 +3016,12 @@ task.spawn(function()
 				task.wait(0.25)
 			end
 
-			phase = "Throw"
+			phase        = "Throw"
 			phaseCatches = 0
 			while alive and State.AutoCycle and phaseCatches < State.ThrowCatches do
 				task.wait(0.1)
 			end
-			if not State.AutoCycle then
-				continue
-			end
+			if not State.AutoCycle then continue end
 			cycleCount += 1
 			task.wait(0.25)
 		else
@@ -2841,7 +3127,7 @@ task.spawn(function()
 			if State.AutoBuyFood and FoodsConfig and BalanceCurve then
 				local money = tonumber(DataCtrl:Get("Money")) or 0
 				local owned = DataCtrl:Get("OwnedFoods")
-				local eq = tonumber(DataCtrl:Get("EquippedFood")) or 1
+				local eq    = tonumber(DataCtrl:Get("EquippedFood")) or 1
 				local best, buyIdx = eq, nil
 
 				for i = 1, FoodsConfig.CountAll() do
